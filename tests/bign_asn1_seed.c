@@ -1,6 +1,7 @@
 /* Real BIGN ASN.1 seeds generated through public OpenSSL encoders. */
 #include <openssl/core_names.h>
 #include <openssl/encoder.h>
+#include <openssl/err.h>
 #include <openssl/evp.h>
 #include <openssl/params.h>
 #include <openssl/provider.h>
@@ -9,7 +10,7 @@
 
 static int save(EVP_PKEY *key, const char *dir, const char *filename,
                 unsigned char selector, const char *format,
-                const char *structure, int encrypted)
+                const char *structure, int selection, int encrypted)
 {
     static const unsigned char password[] = "fuzz-password";
     unsigned int iterations = 2;
@@ -26,8 +27,8 @@ static int save(EVP_PKEY *key, const char *dir, const char *filename,
 
     if (snprintf(path, sizeof(path), "%s/%s", dir, filename) >= (int)sizeof(path))
         goto end;
-    ctx = OSSL_ENCODER_CTX_new_for_pkey(key, OSSL_KEYMGMT_SELECT_KEYPAIR,
-                                        format, structure, "provider=bee2");
+    ctx = OSSL_ENCODER_CTX_new_for_pkey(key, selection,
+                                      format, structure, "provider=bee2");
     if (!ctx)
         goto end;
     if (encrypted && (!OSSL_ENCODER_CTX_set_cipher(ctx, "belt-kwp256", NULL) ||
@@ -45,6 +46,10 @@ static int save(EVP_PKEY *key, const char *dir, const char *filename,
 end:
     if (f && fclose(f) != 0)
         ok = 0;
+    if (!ok) {
+        fprintf(stderr, "Failed to write BIGN ASN.1 seed: %s\n", filename);
+        ERR_print_errors_fp(stderr);
+    }
     OPENSSL_clear_free(out, len);
     OSSL_ENCODER_CTX_free(ctx);
     return ok;
@@ -64,10 +69,14 @@ int main(int argc, char **argv)
     gen = EVP_PKEY_CTX_new_from_name(NULL, "bign-256", "provider=bee2");
     if (!def || !bee2 || !gen ||
         EVP_PKEY_keygen_init(gen) <= 0 || EVP_PKEY_keygen(gen, &key) <= 0 ||
-        !save(key, argv[2], "private.der", 0, "DER", "PrivateKeyInfo", 0) ||
-        !save(key, argv[2], "public.der", 1, "DER", "SubjectPublicKeyInfo", 0) ||
-        !save(key, argv[2], "encrypted.der", 2, "DER", "PrivateKeyInfo", 1) ||
-        !save(key, argv[2], "private.pem", 3, "PEM", "PrivateKeyInfo", 0))
+        !save(key, argv[2], "private.der", 0, "DER", "PrivateKeyInfo",
+              EVP_PKEY_KEYPAIR, 0) ||
+        !save(key, argv[2], "public.der", 1, "DER", "SubjectPublicKeyInfo",
+              EVP_PKEY_PUBLIC_KEY, 0) ||
+        !save(key, argv[2], "encrypted.der", 2, "DER", "PrivateKeyInfo",
+              EVP_PKEY_KEYPAIR, 1) ||
+        !save(key, argv[2], "private.pem", 3, "PEM", "PrivateKeyInfo",
+              EVP_PKEY_KEYPAIR, 0))
         goto end;
     ok = 1;
 end:
