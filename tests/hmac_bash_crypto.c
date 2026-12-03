@@ -68,6 +68,42 @@ end:
     return ok;
 }
 
+/* Branch a live transcript and verify independent, explicitly truncated tags. */
+static int check_copy(EVP_MAC_CTX *ctx, const EVP_MD *md, const digest_case_t *test)
+{
+    static const unsigned char key[] = {7, 3, 1};
+    static const unsigned char msg[][4] = {{8, 2, 1, 0}, {8, 2, 1, 9}};
+    unsigned char actual[64], expected[64];
+    size_t truncate = test->size - 7, actual_len;
+    unsigned int full_len;
+    const OSSL_PARAM params[] = {
+        OSSL_PARAM_size_t(OSSL_MAC_PARAM_SIZE, &truncate), OSSL_PARAM_END
+    };
+    EVP_MAC_CTX *copy = NULL;
+    int ok = 0;
+
+    if (EVP_MAC_init(ctx, key, sizeof(key), params) <= 0 ||
+        EVP_MAC_update(ctx, msg[0], sizeof(msg[0]) - 1) <= 0 ||
+        (copy = EVP_MAC_CTX_dup(ctx)) == NULL)
+        goto end;
+    for (size_t i = 0; i < 2; ++i) {
+        EVP_MAC_CTX *branches[] = {ctx, copy};
+        if (!reference_hmac(md, test->block_size, key, sizeof(key),
+                            msg[i], sizeof(msg[i]), expected, &full_len) ||
+            full_len != test->size ||
+            EVP_MAC_update(branches[i], msg[i] + sizeof(msg[i]) - 1, 1) <= 0 ||
+            EVP_MAC_final(branches[i], actual, &actual_len, truncate) <= 0 ||
+            actual_len != truncate || CRYPTO_memcmp(actual, expected, truncate) != 0)
+            goto end;
+    }
+    ok = 1;
+end:
+    if (!ok)
+        fprintf(stderr, "%s HMAC: copied transcript or truncation mismatch\n", test->name);
+    EVP_MAC_CTX_free(copy);
+    return ok;
+}
+
 static int test_digest(const digest_case_t *test)
 {
     static const size_t message_lengths[] = {0, 1, 31, 32, 63, 64, 127, 128,
@@ -108,7 +144,7 @@ static int test_digest(const digest_case_t *test)
             }
         }
     }
-    ok = 1;
+    ok = check_copy(ctx, md, test);
 end:
     OPENSSL_cleanse(key, sizeof(key));
     OPENSSL_cleanse(data, sizeof(data));

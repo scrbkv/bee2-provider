@@ -90,19 +90,6 @@ typedef struct {
 } bee2_belt_aead_ctx_t;
 
 /* ------------------------------------------------------------------ */
-/*  Internal helpers                                                    */
-/* ------------------------------------------------------------------ */
-
-static void belt_aead_reinitialize(bee2_belt_aead_ctx_t *c) {
-    c->data_started = 0;
-    c->finalized = 0;
-    c->tag_set = 0;
-    memset(c->tag, 0, BELT_AEAD_TAG_SIZE);
-
-    c->algorithm->restart(&c->backend_state);
-}
-
-/* ------------------------------------------------------------------ */
 /*  Lifecycle                                                           */
 /* ------------------------------------------------------------------ */
 
@@ -136,12 +123,7 @@ static void belt_aead_freectx(void *vctx) {
 }
 
 static void *belt_aead_dupctx(void *vctx) {
-    bee2_belt_aead_ctx_t *src = vctx;
-    bee2_belt_aead_ctx_t *dst = OPENSSL_malloc(sizeof(*dst));
-    if (!dst)
-        return NULL;
-    memcpy(dst, src, sizeof(*dst));
-    return dst;
+    return OPENSSL_memdup(vctx, sizeof(bee2_belt_aead_ctx_t));
 }
 
 /* ------------------------------------------------------------------ */
@@ -159,8 +141,6 @@ static int belt_aead_init(void *vctx,
                           const OSSL_PARAM params[]) {
     bee2_belt_aead_ctx_t *c = vctx;
     bee2_belt_aead_ctx_t next = *c;
-    octet expected_tag[BELT_AEAD_TAG_SIZE] = {0};
-    int expected_tag_set;
 
     next.enc = enc;
     next.finalized = 0;
@@ -171,25 +151,16 @@ static int belt_aead_init(void *vctx,
         (iv != NULL && ivlen != BELT_IV_SIZE) ||
         (params != NULL && !belt_aead_set_ctx_params(&next, params)))
         goto invalid;
-    expected_tag_set = !enc && next.tag_set;
-    memcpy(expected_tag, next.tag, sizeof(expected_tag));
     if (key != NULL)
         next.algorithm->set_key(&next.backend_state, key, keylen);
     if (iv != NULL)
         next.algorithm->set_iv(&next.backend_state, iv, ivlen);
-    if (next.backend_state.key_set)
-        belt_aead_reinitialize(&next);
-    if (expected_tag_set) {
-        memcpy(next.tag, expected_tag, sizeof(expected_tag));
-        next.tag_set = 1;
-    }
+    next.algorithm->restart(&next.backend_state);
     *c = next;
-    OPENSSL_cleanse(expected_tag, sizeof(expected_tag));
     OPENSSL_cleanse(&next, sizeof(next));
     return 1;
 
 invalid:
-    OPENSSL_cleanse(expected_tag, sizeof(expected_tag));
     OPENSSL_cleanse(&next, sizeof(next));
     c->finalized = 1;
     return 0;

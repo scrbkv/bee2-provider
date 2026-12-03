@@ -84,18 +84,20 @@ static const OSSL_PARAM *brng_gettable_params_callback(void *provctx) {
     return brng_gettable_params;
 }
 
-static int brng_get_params(OSSL_PARAM params[]) {
+static int brng_get_common_params(OSSL_PARAM params[], int state, unsigned int strength) {
     OSSL_PARAM *p;
     p = OSSL_PARAM_locate(params, OSSL_RAND_PARAM_STATE);
-    if (p && !OSSL_PARAM_set_int(p, EVP_RAND_STATE_UNINITIALISED))
+    if (p && !OSSL_PARAM_set_int(p, state))
         return 0;
     p = OSSL_PARAM_locate(params, OSSL_RAND_PARAM_STRENGTH);
-    if (p && !OSSL_PARAM_set_uint(p, BRNG_STRENGTH_BITS))
+    if (p && !OSSL_PARAM_set_uint(p, strength))
         return 0;
     p = OSSL_PARAM_locate(params, OSSL_RAND_PARAM_MAX_REQUEST);
-    if (p && !OSSL_PARAM_set_size_t(p, SIZE_MAX))
-        return 0;
-    return 1;
+    return p == NULL || OSSL_PARAM_set_size_t(p, SIZE_MAX);
+}
+
+static int brng_get_params(OSSL_PARAM params[]) {
+    return brng_get_common_params(params, EVP_RAND_STATE_UNINITIALISED, BRNG_STRENGTH_BITS);
 }
 
 static const OSSL_PARAM brng_gettable_ctx_params[] = {
@@ -120,15 +122,9 @@ static int brng_get_ctx_params(void *vctx, OSSL_PARAM params[]) {
     size_t iv_len;
     unsigned char live_iv[BRNG_BLOCK_SIZE];
 
-    p = OSSL_PARAM_locate(params, OSSL_RAND_PARAM_STATE);
-    if (p && !OSSL_PARAM_set_int(p, c->instantiated ? EVP_RAND_STATE_READY
-                                                      : EVP_RAND_STATE_UNINITIALISED))
-        return 0;
-    p = OSSL_PARAM_locate(params, OSSL_RAND_PARAM_STRENGTH);
-    if (p && !OSSL_PARAM_set_uint(p, c->strength))
-        return 0;
-    p = OSSL_PARAM_locate(params, OSSL_RAND_PARAM_MAX_REQUEST);
-    if (p && !OSSL_PARAM_set_size_t(p, SIZE_MAX))
+    int state = c->instantiated ? EVP_RAND_STATE_READY : EVP_RAND_STATE_UNINITIALISED;
+
+    if (!brng_get_common_params(params, state, c->strength))
         return 0;
     p = OSSL_PARAM_locate(params, BRNG_IV_PARAM);
     if (!p)

@@ -321,6 +321,7 @@ static int run_aead_roundtrip(const aead_case_t *tc, unsigned char seed) {
     EVP_CIPHER *cipher = NULL;
     EVP_CIPHER_CTX *enc = NULL;
     EVP_CIPHER_CTX *dec = NULL;
+    EVP_CIPHER_CTX *copy = NULL;
     unsigned char key[32];
     unsigned char iv[32];
     unsigned char aad[29];
@@ -351,7 +352,8 @@ static int run_aead_roundtrip(const aead_case_t *tc, unsigned char seed) {
     }
     enc = EVP_CIPHER_CTX_new();
     dec = EVP_CIPHER_CTX_new();
-    if (!enc || !dec)
+    copy = EVP_CIPHER_CTX_new();
+    if (!enc || !dec || !copy)
         goto cleanup;
 
     fill_bytes(key, tc->key_len, (unsigned char)(seed ^ 0x61u));
@@ -377,6 +379,10 @@ static int run_aead_roundtrip(const aead_case_t *tc, unsigned char seed) {
         fprintf(stderr, "[FAIL] EVP_EncryptUpdate(AAD, %s)\n", tc->name);
         goto cleanup;
     }
+    if (EVP_CIPHER_CTX_copy(copy, enc) != 1) {
+        fprintf(stderr, "[FAIL] copy of AEAD state after AAD for %s\n", tc->name);
+        goto cleanup;
+    }
     if (EVP_EncryptUpdate(enc, ct, &outl, pt, (int)sizeof(pt)) != 1) {
         fprintf(stderr, "[FAIL] EVP_EncryptUpdate(data, %s)\n", tc->name);
         goto cleanup;
@@ -394,6 +400,19 @@ static int run_aead_roundtrip(const aead_case_t *tc, unsigned char seed) {
         fprintf(stderr, "[FAIL] EVP_CIPHER_CTX_get_params(tag, %s)\n", tc->name);
         goto cleanup;
     }
+
+    /* Finalizing the original must not advance or finalize the copied state. */
+    get_tag[0] =
+        OSSL_PARAM_construct_octet_string(OSSL_CIPHER_PARAM_AEAD_TAG, repeat_tag, tc->tag_len);
+    if (EVP_EncryptUpdate(copy, rt, &outl, pt, (int)sizeof(pt)) != 1 ||
+        EVP_EncryptFinal_ex(copy, rt + outl, &tmplen) != 1 ||
+        EVP_CIPHER_CTX_get_params(copy, get_tag) != 1 ||
+        outl + tmplen != ct_len || CRYPTO_memcmp(rt, ct, (size_t)ct_len) != 0 ||
+        CRYPTO_memcmp(repeat_tag, tag, tc->tag_len) != 0) {
+        fprintf(stderr, "[FAIL] copied AEAD state mismatch for %s\n", tc->name);
+        goto cleanup;
+    }
+    get_tag[0] = OSSL_PARAM_construct_octet_string(OSSL_CIPHER_PARAM_AEAD_TAG, tag, tc->tag_len);
 
     dec_params[0] = OSSL_PARAM_construct_size_t(OSSL_CIPHER_PARAM_KEYLEN, &key_len);
     dec_params[1] = OSSL_PARAM_construct_octet_string(OSSL_CIPHER_PARAM_AEAD_TAG, tag, tc->tag_len);
@@ -452,10 +471,14 @@ static int run_aead_roundtrip(const aead_case_t *tc, unsigned char seed) {
         goto cleanup;
     }
 
-    EVP_CIPHER_CTX_free(dec);
-    dec = EVP_CIPHER_CTX_new();
-    if (!dec)
+    /* Reuse the key and IV, but require a new expected tag each time. */
+    if (EVP_DecryptInit_ex2(dec, NULL, NULL, NULL, NULL) != 1 ||
+        EVP_DecryptUpdate(dec, NULL, &outl, aad, (int)sizeof(aad)) != 1 ||
+        EVP_DecryptUpdate(dec, rt, &outl, ct, ct_len) != 1 ||
+        EVP_DecryptFinal_ex(dec, rt + outl, &tmplen) > 0) {
+        fprintf(stderr, "[FAIL] saved-key decryption tag reset for %s\n", tc->name);
         goto cleanup;
+    }
 
     tag[0] ^= 1u;
     if (EVP_DecryptInit_ex2(dec, cipher, key, iv, NULL) != 1 ||
@@ -479,6 +502,7 @@ static int run_aead_roundtrip(const aead_case_t *tc, unsigned char seed) {
     ok = 1;
 
 cleanup:
+    EVP_CIPHER_CTX_free(copy);
     EVP_CIPHER_CTX_free(dec);
     EVP_CIPHER_CTX_free(enc);
     EVP_CIPHER_free(cipher);

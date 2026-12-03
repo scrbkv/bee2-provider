@@ -24,32 +24,18 @@ static void bign_keytransport_freectx(void *vctx) {
 }
 
 static void *bign_keytransport_dupctx(void *vctx) {
-    bee2_bign_keytransport_ctx_t *copy = OPENSSL_malloc(sizeof(*copy));
-    if (copy)
-        memcpy(copy, vctx, sizeof(*copy));
-    return copy;
+    return OPENSSL_memdup(vctx, sizeof(bee2_bign_keytransport_ctx_t));
 }
 
-static const OSSL_PARAM bign_keytransport_gettable_ctx_params[] = {
-    OSSL_PARAM_octet_string(BEE2_BIGN_KEYTRANSPORT_PARAM_HEADER, NULL, 0),
-    OSSL_PARAM_END};
-
-static const OSSL_PARAM bign_keytransport_settable_ctx_params[] = {
+static const OSSL_PARAM bign_keytransport_ctx_params[] = {
     OSSL_PARAM_octet_string(BEE2_BIGN_KEYTRANSPORT_PARAM_HEADER, NULL, 0),
     OSSL_PARAM_END};
 
 static const OSSL_PARAM *
-bign_keytransport_gettable_ctx_params_fn(void *vctx, void *provctx) {
+bign_keytransport_ctx_params_fn(void *vctx, void *provctx) {
     (void)vctx;
     (void)provctx;
-    return bign_keytransport_gettable_ctx_params;
-}
-
-static const OSSL_PARAM *
-bign_keytransport_settable_ctx_params_fn(void *vctx, void *provctx) {
-    (void)vctx;
-    (void)provctx;
-    return bign_keytransport_settable_ctx_params;
+    return bign_keytransport_ctx_params;
 }
 
 static int bign_keytransport_get_ctx_params(void *vctx, OSSL_PARAM params[]) {
@@ -188,8 +174,8 @@ const OSSL_DISPATCH bee2_bign_keytransport_functions[] = {
     {OSSL_FUNC_ASYM_CIPHER_DECRYPT, (void (*)(void))bign_keytransport_decrypt},
     {OSSL_FUNC_ASYM_CIPHER_GET_CTX_PARAMS, (void (*)(void))bign_keytransport_get_ctx_params},
     {OSSL_FUNC_ASYM_CIPHER_GETTABLE_CTX_PARAMS,
-     (void (*)(void))bign_keytransport_gettable_ctx_params_fn},
+     (void (*)(void))bign_keytransport_ctx_params_fn},
     {OSSL_FUNC_ASYM_CIPHER_SET_CTX_PARAMS, (void (*)(void))bign_keytransport_set_ctx_params},
     {OSSL_FUNC_ASYM_CIPHER_SETTABLE_CTX_PARAMS,
-     (void (*)(void))bign_keytransport_settable_ctx_params_fn},
+     (void (*)(void))bign_keytransport_ctx_params_fn},
     {0, NULL}};

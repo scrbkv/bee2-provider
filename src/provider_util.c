@@ -1,5 +1,6 @@
 #include "provider_util.h"
 
+#include <openssl/core_names.h>
 #include <openssl/crypto.h>
 
 int bee2_secret_replace(unsigned char **destination,
@@ -23,3 +24,25 @@ int bee2_secret_replace(unsigned char **destination,
     return 1;
 }
 
+
+const OSSL_PARAM *bee2_digest_gettable_params(void *provctx) {
+    static const OSSL_PARAM params[] = {
+        OSSL_PARAM_size_t(OSSL_DIGEST_PARAM_SIZE, NULL),
+        OSSL_PARAM_size_t(OSSL_DIGEST_PARAM_BLOCK_SIZE, NULL),
+        OSSL_PARAM_int(OSSL_DIGEST_PARAM_XOF, NULL),
+        OSSL_PARAM_END
+    };
+    (void)provctx;
+    return params;
+}
+
+int bee2_digest_get_params(OSSL_PARAM params[], size_t output_size, size_t block_size) {
+    OSSL_PARAM *p = OSSL_PARAM_locate(params, OSSL_DIGEST_PARAM_SIZE);
+    if (p && !OSSL_PARAM_set_size_t(p, output_size))
+        return 0;
+    p = OSSL_PARAM_locate(params, OSSL_DIGEST_PARAM_BLOCK_SIZE);
+    if (p && !OSSL_PARAM_set_size_t(p, block_size))
+        return 0;
+    p = OSSL_PARAM_locate(params, OSSL_DIGEST_PARAM_XOF);
+    return p == NULL || OSSL_PARAM_set_int(p, 0);
+}

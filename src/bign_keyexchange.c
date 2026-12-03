@@ -88,14 +88,8 @@ static int bign_keyexchange_set_peer(void *vctx, void *vkey) {
 static int bign_keyexchange_derive_raw(const bee2_bign_keyexchange_ctx_t *ctx,
                                        unsigned char *secret,
                                        size_t secret_len) {
-    bign_params curve;
-    int ok;
-
-    if (!bee2_bign_curve_init_std(ctx->local_key->variant, &curve))
-        return 0;
-    ok = bignDH(secret, &curve, ctx->local_key->priv, ctx->peer_key->pub, secret_len) == ERR_OK;
-    bee2_bign_cleanse(&curve, sizeof(curve));
-    return ok;
+    return bee2_bign_key_agree(ctx->local_key->variant, secret, secret_len,
+                               ctx->local_key->priv, ctx->peer_key->pub);
 }
 
 static int
