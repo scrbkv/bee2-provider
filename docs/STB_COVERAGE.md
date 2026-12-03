@@ -28,7 +28,7 @@ in the original specification sources:
 | Standard and examples | Provider test | Operation |
 | --- | --- | --- |
 | BELT 34.101.31, A.1–A.2 | `stb_kat.c` | Single-block BELT answers embedded in the ECB encryption/decryption KATs |
-| BELT 34.101.31, A.9–A.16 | `stb_kat.c` | ECB/CBC on complete blocks and CFB/CTR encryption/decryption; nonaligned ECB/CBC CTS vectors are outside the provider contract |
+| BELT 34.101.31, A.9–A.16 | `stb_kat.c` | ECB/CBC on complete blocks and CFB/CTR encryption/decryption |
 | BELT 34.101.31, A.17 | `stb_kat.c` | MAC outputs |
 | BELT 34.101.31, A.19–A.20 | `belt_aead_stb.c` | DWP and CHE encryption, authentication and decryption |
 | BELT 34.101.31, A.21–A.22 | `stb_kat.c` | KWP wrapping and unwrapping |
@@ -52,41 +52,5 @@ A published example for an internal transformation is not a provider API test:
 BELT wide-block encryption, compression, FMT, key replication, BASH's internal
 permutation and standalone PRG-hash, BIGN identification signatures and
 one-time secret generation are not exposed as dedicated provider operations.
-Published examples with input lengths unsupported by an advertised EVP
-operation's contract cannot be replayed through that operation.
-
-## ASN.1 and encrypted private keys
-
-BIGN `SubjectPublicKeyInfo` uses the STB `bign-pubkey` OID, encoded public
-point and `DomainParameters` (named curve or supported explicit parameters).
-The ASN.1 `Curve.seed` field is mandatory, as specified by the BIGN module.
-BIGN private keys use OpenSSL's standard PKCS#8 `PrivateKeyInfo` structure.
-The container DER is produced and parsed by the OpenSSL ASN.1 APIs rather
-than a parallel provider ASN.1 codec.
-
-STB 34.101.45, Annex E uses PBKDF2 with HMAC-HBELT, a 32-byte derived key,
-and BELT-KWP-256 on the **private scalar**, rather than on DER-encoded PKCS#8.
-Both nested PRF and KWP identifiers require ASN.1 `NULL` parameters. The
-provider emits and decodes this exact scalar protection scheme, reconstructing
-PKCS#8 with OpenSSL after authentication; the published Annex E.5 token is
-also tested through the public key decoder. Only the 256-bit KWP key is used
-for BIGN protection, regardless of BIGN curve size. KWP-128/192 are separate
-public cipher operations. Explicit selection of a conventional CBC cipher
-uses OpenSSL's native PBES2 and encrypts full PKCS#8 instead.
-
-The encoder defaults to 10,000 PBKDF2 iterations and a fresh 16-byte salt.
-Both values are caller-configurable; the Annex E recommendations are not
-minimum decoding or encoding constraints. Zero values are rejected because
-they cannot express a usable explicit count or randomly generated salt in the
-PKCS#8 API. A configurable per-decoder upper bound limits PBKDF2 work on
-untrusted encrypted keys. The standalone `belt-pbkdf` KDF is tested against
-the standard's example.
-
-## EVP-specific details
-
-ECB/CBC support PKCS#7 padding by default. Without padding, ECB/CBC
-accept only complete 16-byte blocks; STB ciphertext stealing is not exposed
-as ECB/CBC through EVP. Published nonaligned CTS cases are not EVP KATs. For SDE, sectors are
-at least 32 bytes and multiples of 16. Short or nonaligned inputs that are
-rejected by an operation's documented contract are not substituted with
-synthetic expected ciphertexts.
+ECB/CBC CTS is covered separately through EVP and Bee2 comparisons. See
+[usage notes](USAGE.md#cipher-behavior) for its final-update constraint.

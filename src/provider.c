@@ -3,10 +3,6 @@
 #include "bee2_backend.h"
 #include "bee2_oids.h"
 
-/* ------------------------------------------------------------------ */
-/*  OID registration                                                   */
-/* ------------------------------------------------------------------ */
-
 typedef struct {
     const char *oid;
     const char *name;
@@ -101,10 +97,6 @@ static int bee2_register_bign_oids(
     }
     return 1;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Algorithm tables                                                    */
-/* ------------------------------------------------------------------ */
 
 static const OSSL_ALGORITHM bee2_ciphers[] = {
     /* ---- BELT block cipher modes (STB 34.101.31) ---- */
@@ -363,10 +355,6 @@ static const OSSL_ALGORITHM bee2_decoders[] = {
      "BIGN public key decoder (DER, SPKI)"},
     {NULL, NULL, NULL, NULL}};
 
-/* ------------------------------------------------------------------ */
-/*  Provider callbacks                                                  */
-/* ------------------------------------------------------------------ */
-
 static const OSSL_ALGORITHM *bee2_query(void *provctx, int operation_id, int *no_cache) {
     (void)provctx;
     if (no_cache != NULL)
@@ -452,10 +440,6 @@ static const OSSL_DISPATCH bee2_provider_functions[] = {
     {OSSL_FUNC_PROVIDER_QUERY_OPERATION, (void (*)(void))bee2_query},
     {OSSL_FUNC_PROVIDER_GET_REASON_STRINGS, (void (*)(void))bee2_get_reason_strings},
     {0, NULL}};
-
-/* ------------------------------------------------------------------ */
-/*  Provider entry point                                                */
-/* ------------------------------------------------------------------ */
 
 /*
  * OSSL_provider_init — called by libcrypto when the provider is loaded.

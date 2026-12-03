@@ -11,10 +11,6 @@
 #include "provider.h"
 #include "provider_util.h"
 
-/* ------------------------------------------------------------------ */
-/*  Lifecycle                                                           */
-/* ------------------------------------------------------------------ */
-
 static void *provider_belt_hash_newctx(void *provctx) {
     (void)provctx;
     belt_hash_ctx_t *state = OPENSSL_malloc(sizeof(*state));
@@ -32,10 +28,6 @@ static void provider_belt_hash_freectx(void *vctx) {
 static void *provider_belt_hash_dupctx(void *vctx) {
     return OPENSSL_memdup(vctx, sizeof(belt_hash_ctx_t));
 }
-
-/* ------------------------------------------------------------------ */
-/*  Hash operations                                                     */
-/* ------------------------------------------------------------------ */
 
 static int provider_belt_hash_init(void *vctx, const OSSL_PARAM params[]) {
     belt_hash_ctx_t *state = vctx;
@@ -80,17 +72,9 @@ static int provider_belt_hash_digest(void *provctx,
     return 1;
 }
 
-/* ------------------------------------------------------------------ */
-/*  Algorithm parameters                                                */
-/* ------------------------------------------------------------------ */
-
 static int provider_belt_hash_get_params(OSSL_PARAM params[]) {
     return bee2_digest_get_params(params, BELT_HASH_DIGEST_SIZE, 32);
 }
-
-/* ------------------------------------------------------------------ */
-/*  Dispatch table                                                      */
-/* ------------------------------------------------------------------ */
 
 const OSSL_DISPATCH bee2_belt_hash_functions[] = {
     {OSSL_FUNC_DIGEST_NEWCTX, (void (*)(void))provider_belt_hash_newctx},

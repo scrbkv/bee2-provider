@@ -34,10 +34,6 @@
 /* KWP header size equals one BELT block (16 bytes). */
 #define BELT_KWP_HDR_SIZE BELT_IV_SIZE
 
-/* ------------------------------------------------------------------ */
-/*  Context                                                             */
-/* ------------------------------------------------------------------ */
-
 typedef struct {
     int enc;
     int key_set;
@@ -49,10 +45,6 @@ typedef struct {
     octet hdr[BELT_KWP_HDR_SIZE]; /* initial authentication header (H₀)   */
 
 } bee2_belt_kwp_ctx_t;
-
-/* ------------------------------------------------------------------ */
-/*  Lifecycle                                                           */
-/* ------------------------------------------------------------------ */
 
 static void *belt_kwp_newctx_with_key_length(void *provctx, size_t key_len) {
     (void)provctx;
@@ -86,10 +78,6 @@ static void *belt_kwp_dupctx(void *vctx) {
     memcpy(dst, src, sizeof(*dst));
     return dst;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Init                                                                */
-/* ------------------------------------------------------------------ */
 
 static int belt_kwp_set_ctx_params(void *vctx, const OSSL_PARAM params[]);
 
@@ -138,10 +126,6 @@ static int belt_kwp_decrypt_init(void *vctx,
     return belt_kwp_init_operation(vctx, key, keylen, iv, ivlen, 0, params);
 }
 
-/* ------------------------------------------------------------------ */
-/*  Update — process one complete wrap / unwrap operation             */
-/* ------------------------------------------------------------------ */
-
 static int belt_kwp_update(void *vctx,
                            unsigned char *out,
                            size_t *outl,
@@ -184,10 +168,6 @@ static int belt_kwp_update(void *vctx,
     return 1;
 }
 
-/* ------------------------------------------------------------------ */
-/*  Final — validate that an operation was processed                   */
-/* ------------------------------------------------------------------ */
-
 static int belt_kwp_final(void *vctx, unsigned char *out, size_t *outl, size_t outsize) {
     bee2_belt_kwp_ctx_t *c = vctx;
     (void)out;
@@ -198,10 +178,6 @@ static int belt_kwp_final(void *vctx, unsigned char *out, size_t *outl, size_t o
     c->finalized = 1;
     return 1;
 }
-
-/* ------------------------------------------------------------------ */
-/*  One-shot cipher                                                     */
-/* ------------------------------------------------------------------ */
 
 static int belt_kwp_cipher(void *vctx,
                            unsigned char *out,
@@ -218,10 +194,6 @@ static int belt_kwp_cipher(void *vctx,
     *outl = upd + fin;
     return 1;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Algorithm parameters (static)                                       */
-/* ------------------------------------------------------------------ */
 
 static const OSSL_PARAM bee2_kwp_gettable_params[] = {
     OSSL_PARAM_size_t(OSSL_CIPHER_PARAM_KEYLEN, NULL),
@@ -263,10 +235,6 @@ static int belt_kwp192_get_params(OSSL_PARAM p[]) {
 static int belt_kwp256_get_params(OSSL_PARAM p[]) {
     return belt_kwp_get_params_len(p, 32);
 }
-
-/* ------------------------------------------------------------------ */
-/*  Context parameters                                                  */
-/* ------------------------------------------------------------------ */
 
 static const OSSL_PARAM bee2_kwp_ctx_gettable[] = {
     OSSL_PARAM_size_t(OSSL_CIPHER_PARAM_KEYLEN, NULL),
@@ -322,10 +290,6 @@ static int belt_kwp_set_ctx_params(void *vctx, const OSSL_PARAM params[]) {
     }
     return 1;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Dispatch table                                                      */
-/* ------------------------------------------------------------------ */
 
 #define BELT_KWP_DISPATCH(NAME, NEWCTX, GET_PARAMS) \
     const OSSL_DISPATCH NAME[] = { \

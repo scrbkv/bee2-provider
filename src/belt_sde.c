@@ -1,33 +1,9 @@
-/*
- * belt_sde.c — OpenSSL 3.x provider: BELT-SDE sector encryption (STB 34.101.31)
- *
- * BELT-SDE (Sector Disk Encryption) is a wide-block sector cipher built on
- * belt-wblock.  The construction is:
- *
- *   Encrypt: C = T ⊕ belt-wblock(T ⊕ P)   where T = belt(K, IV) ⊕ first block
- *   (XOR with T applies to the first 16 bytes only; wblock covers all n blocks)
- *
- * Parameters:
- *   Key    : 16/24/32 bytes (128/192/256-bit)
- *   IV     : 16 bytes (sector tweak)
- *   Input  : n × 16 bytes  (n ≥ 2, at least 32 bytes)
- *   Output : n × 16 bytes  (same size as input)
- *
- * Because belt-wblock is a one-shot wide-block cipher, one non-empty update
- * represents one complete sector. A second update is rejected. The output
- * length always equals the input length.
- *
- * OIDs (STB 34.101.31): .121/.122/.123 for BELT-SDE-128/192/256 respectively.
- */
+/* BELT-SDE uses one nonempty EVP update per sector (STB 34.101.31). */
 
 #include "bee2_backend.h"
 #include "provider.h"
 
 #include <openssl/crypto.h>
-
-/* ------------------------------------------------------------------ */
-/*  Context                                                             */
-/* ------------------------------------------------------------------ */
 
 typedef struct {
     belt_sde_ctx_t backend_state;
@@ -37,10 +13,6 @@ typedef struct {
     int finalized;
     size_t fixed_key_len; /* wrapper-fixed key length (16/24/32) */
 } bee2_belt_sde_ctx_t;
-
-/* ------------------------------------------------------------------ */
-/*  Lifecycle                                                           */
-/* ------------------------------------------------------------------ */
 
 static void *belt_sde_newctx(void *provctx, size_t fixed_key_len) {
     (void)provctx;
@@ -73,10 +45,6 @@ static void *belt_sde_dupctx(void *vctx) {
     memcpy(dst, src, sizeof(*dst));
     return dst;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Init                                                                */
-/* ------------------------------------------------------------------ */
 
 static int belt_sde_set_ctx_params(void *vctx, const OSSL_PARAM params[]);
 
@@ -124,10 +92,6 @@ static int belt_sde_decrypt_init(void *vctx,
     return belt_sde_init_operation(vctx, key, keylen, iv, ivlen, 0, params);
 }
 
-/* ------------------------------------------------------------------ */
-/*  Update — process one complete sector                              */
-/* ------------------------------------------------------------------ */
-
 static int belt_sde_update(void *vctx,
                            unsigned char *out,
                            size_t *outl,
@@ -154,10 +118,6 @@ static int belt_sde_update(void *vctx,
     return 1;
 }
 
-/* ------------------------------------------------------------------ */
-/*  Final — validate that a sector was processed                       */
-/* ------------------------------------------------------------------ */
-
 static int belt_sde_final(void *vctx, unsigned char *out, size_t *outl, size_t outsize) {
     bee2_belt_sde_ctx_t *c = vctx;
     (void)out;
@@ -169,10 +129,6 @@ static int belt_sde_final(void *vctx, unsigned char *out, size_t *outl, size_t o
     c->finalized = 1;
     return 1;
 }
-
-/* ------------------------------------------------------------------ */
-/*  One-shot cipher                                                     */
-/* ------------------------------------------------------------------ */
 
 static int belt_sde_cipher(void *vctx,
                            unsigned char *out,
@@ -189,10 +145,6 @@ static int belt_sde_cipher(void *vctx,
     *outl = upd + fin;
     return 1;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Algorithm parameters (static)                                       */
-/* ------------------------------------------------------------------ */
 
 static const OSSL_PARAM bee2_sde_gettable_params[] = {
     OSSL_PARAM_size_t(OSSL_CIPHER_PARAM_KEYLEN, NULL),
@@ -227,10 +179,6 @@ static int belt_sde_get_params_impl(OSSL_PARAM params[], size_t keylen) {
 BELT_SDE_GET_PARAMS(128)
 BELT_SDE_GET_PARAMS(192)
 BELT_SDE_GET_PARAMS(256)
-
-/* ------------------------------------------------------------------ */
-/*  Context parameters                                                  */
-/* ------------------------------------------------------------------ */
 
 static const OSSL_PARAM bee2_sde_ctx_gettable[] = {
     OSSL_PARAM_size_t(OSSL_CIPHER_PARAM_KEYLEN, NULL),
@@ -293,10 +241,6 @@ static int belt_sde_set_ctx_params(void *vctx, const OSSL_PARAM params[]) {
     }
     return 1;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Dispatch tables                                                     */
-/* ------------------------------------------------------------------ */
 
 #define BELT_SDE_DISPATCH(KEYBITS) \
     const OSSL_DISPATCH bee2_belt_##KEYBITS##_sde_functions[] = { \
