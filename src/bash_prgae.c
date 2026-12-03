@@ -73,13 +73,7 @@ typedef struct {
 /*  Internal helpers                                                    */
 /* ------------------------------------------------------------------ */
 
-static void bash_prgae_reinit(bee2_bash_prgae_ctx_t *c) {
-    c->data_started = 0;
-    c->aad_started = 0;
-    c->finalized = 0;
-    c->tag_set = 0;
-    memset(c->tag, 0, sizeof(c->tag));
-
+static void bash_prgae_start(bee2_bash_prgae_ctx_t *c) {
     if (c->backend_state.key_set && c->backend_state.iv_set)
         bashPrgStart(&c->backend_state.state, c->variant->level, c->variant->d,
                      c->backend_state.iv, c->backend_state.iv_len,
@@ -107,12 +101,7 @@ static void bash_prgae_freectx(void *vctx) {
 }
 
 static void *bash_prgae_dupctx(void *vctx) {
-    bee2_bash_prgae_ctx_t *src = vctx;
-    bee2_bash_prgae_ctx_t *dst = OPENSSL_malloc(sizeof(*dst));
-    if (!dst)
-        return NULL;
-    memcpy(dst, src, sizeof(*dst));
-    return dst;
+    return OPENSSL_memdup(vctx, sizeof(bee2_bash_prgae_ctx_t));
 }
 
 /* variant-specific newctx wrappers */
@@ -148,8 +137,6 @@ static int bash_prgae_init(void *vctx,
                            const OSSL_PARAM params[]) {
     bee2_bash_prgae_ctx_t *c = vctx;
     bee2_bash_prgae_ctx_t next = *c;
-    octet expected_tag[32] = {0};
-    int expected_tag_set;
 
     next.enc = enc;
     next.finalized = 0;
@@ -176,21 +163,12 @@ static int bash_prgae_init(void *vctx,
     }
     if (params != NULL && !bash_prgae_set_ctx_params(&next, params))
         goto invalid;
-    expected_tag_set = !enc && next.tag_set;
-    memcpy(expected_tag, next.tag, sizeof(expected_tag));
-    if (next.backend_state.key_set && next.backend_state.iv_set)
-        bash_prgae_reinit(&next);
-    if (expected_tag_set) {
-        memcpy(next.tag, expected_tag, sizeof(expected_tag));
-        next.tag_set = 1;
-    }
+    bash_prgae_start(&next);
     *c = next;
-    OPENSSL_cleanse(expected_tag, sizeof(expected_tag));
     OPENSSL_cleanse(&next, sizeof(next));
     return 1;
 
 invalid:
-    OPENSSL_cleanse(expected_tag, sizeof(expected_tag));
     OPENSSL_cleanse(&next, sizeof(next));
     c->finalized = 1;
     return 0;
@@ -494,8 +472,11 @@ static int bash_prgae_set_ctx_params(void *vctx, const OSSL_PARAM params[]) {
         /* Bee2 accepts an empty announcement as an explicit IV value. */
         c->backend_state.iv_len = 0;
         c->backend_state.iv_set = 1;
-        if (c->backend_state.key_set)
-            bash_prgae_reinit(c);
+        if (c->backend_state.key_set) {
+            c->tag_set = 0;
+            OPENSSL_cleanse(c->tag, sizeof(c->tag));
+            bash_prgae_start(c);
+        }
     }
     if (set_tag) {
         memcpy(c->tag, tag, tag_len);

@@ -115,6 +115,52 @@ end:
     return ok;
 }
 
+/* Check EVP's stateful KWP interface against the one-shot Bee2 oracle. */
+static int kwp_matches(EVP_CIPHER_CTX *ctx, const unsigned char key[32],
+                       const unsigned char hdr[16])
+{
+    const unsigned char input[17] = {0, 1, 2, 3, 4};
+    unsigned char actual[sizeof(input) + 32], expected[sizeof(input) + 16];
+    int written = 0, final = 0;
+
+    return beltKWPWrap(expected, input, sizeof(input), hdr, key, 32) == ERR_OK &&
+           EVP_EncryptUpdate(ctx, actual, &written, input, sizeof(input)) == 1 &&
+           written == (int)sizeof(expected) &&
+           EVP_EncryptFinal_ex(ctx, actual + written, &final) == 1 &&
+           final == 0 && same(actual, expected, sizeof(expected));
+}
+
+static int test_kwp_context(void)
+{
+    const unsigned char key[32] = {1, 2, 3};
+    const unsigned char zero_hdr[16] = {0};
+    const unsigned char hdr[16] = {4, 5, 6};
+    EVP_CIPHER *cipher = EVP_CIPHER_fetch(NULL, "belt-kwp256", "provider=bee2");
+    EVP_CIPHER_CTX *original = EVP_CIPHER_CTX_new();
+    EVP_CIPHER_CTX *copy = EVP_CIPHER_CTX_new();
+    int ok = 0;
+
+    if (cipher == NULL || original == NULL || copy == NULL)
+        goto end;
+    EVP_CIPHER_CTX_set_flags(original, EVP_CIPHER_CTX_FLAG_WRAP_ALLOW);
+    if (EVP_EncryptInit_ex2(original, cipher, key, NULL, NULL) != 1 ||
+        !kwp_matches(original, key, zero_hdr) ||
+        EVP_EncryptInit_ex2(original, NULL, NULL, hdr, NULL) != 1 ||
+        EVP_CIPHER_CTX_copy(copy, original) != 1 ||
+        EVP_EncryptInit_ex2(original, NULL, NULL, zero_hdr, NULL) != 1 ||
+        !kwp_matches(copy, key, hdr) ||
+        !kwp_matches(original, key, zero_hdr))
+        goto end;
+    ok = 1;
+end:
+    if (!ok)
+        fprintf(stderr, "BELT-KWP default header or copied context mismatch\n");
+    EVP_CIPHER_CTX_free(copy);
+    EVP_CIPHER_CTX_free(original);
+    EVP_CIPHER_free(cipher);
+    return ok;
+}
+
 static int test_belt_aead(const char *name, size_t keylen,
                           size_t length, int profile)
 {
@@ -291,6 +337,42 @@ static int test_hash(const char *name, size_t level, size_t length, int profile)
            outlen == wanted && same(actual, expected, wanted);
 }
 
+/* Verify a mid-block EVP digest snapshot independently of one-shot EVP. */
+static int test_hash_copy(const char *name, size_t level, size_t block_size)
+{
+    EVP_MD *md = EVP_MD_fetch(NULL, name, "provider=bee2");
+    EVP_MD_CTX *ctx[2] = {EVP_MD_CTX_new(), EVP_MD_CTX_new()};
+    unsigned char input[192], actual[64], expected[64];
+    size_t prefix = block_size + 3;
+    unsigned int actual_len = 0;
+    size_t wanted = level ? level / 4 : 32;
+    int ok = 0;
+
+    test_bytes(input, sizeof(input), 2);
+    if (!md || !ctx[0] || !ctx[1] ||
+        EVP_DigestInit_ex2(ctx[0], md, NULL) <= 0 ||
+        EVP_DigestUpdate(ctx[0], input, prefix) <= 0 ||
+        EVP_MD_CTX_copy_ex(ctx[1], ctx[0]) <= 0)
+        goto end;
+    for (size_t i = 0; i < 2; ++i) {
+        input[prefix] = (unsigned char)i;
+        if ((level ? bashHash(expected, level, input, sizeof(input))
+                   : beltHash(expected, input, sizeof(input))) != ERR_OK ||
+            EVP_DigestUpdate(ctx[i], input + prefix, sizeof(input) - prefix) <= 0 ||
+            EVP_DigestFinal_ex(ctx[i], actual, &actual_len) <= 0 ||
+            actual_len != wanted || !same(actual, expected, wanted))
+            goto end;
+    }
+    ok = 1;
+end:
+    if (!ok)
+        fprintf(stderr, "%s: EVP digest copy interoperability failed\n", name);
+    EVP_MD_CTX_free(ctx[0]);
+    EVP_MD_CTX_free(ctx[1]);
+    EVP_MD_free(md);
+    return ok;
+}
+
 static int test_mac(size_t keylen, size_t length, int profile)
 {
     char name[32];
@@ -456,7 +538,11 @@ int main(int argc, char **argv)
                 if (!test_mac(16 + 8 * i, n, profile))
                     goto end;
         }
-    if (!test_pbkdf_boundaries() || !test_bash_zero_iv())
+    if (!test_hash_copy("belt-hash", 0, 32) ||
+        !test_hash_copy("bash256", 128, 160) ||
+        !test_hash_copy("bash384", 192, 144) ||
+        !test_hash_copy("bash512", 256, 128) ||
+        !test_pbkdf_boundaries() || !test_bash_zero_iv() || !test_kwp_context())
         goto end;
     ok = 1;
 end:

@@ -9,6 +9,7 @@
 
 #include "bee2_backend.h"
 #include "provider.h"
+#include "provider_util.h"
 
 /* ------------------------------------------------------------------ */
 /*  Lifecycle                                                           */
@@ -29,12 +30,7 @@ static void provider_belt_hash_freectx(void *vctx) {
 }
 
 static void *provider_belt_hash_dupctx(void *vctx) {
-    const belt_hash_ctx_t *src = vctx;
-    belt_hash_ctx_t *dst = OPENSSL_malloc(sizeof(*dst));
-    if (!dst)
-        return NULL;
-    memcpy(dst, src, sizeof(*dst));
-    return dst;
+    return OPENSSL_memdup(vctx, sizeof(belt_hash_ctx_t));
 }
 
 /* ------------------------------------------------------------------ */
@@ -88,34 +84,8 @@ static int provider_belt_hash_digest(void *provctx,
 /*  Algorithm parameters                                                */
 /* ------------------------------------------------------------------ */
 
-static const OSSL_PARAM bee2_belt_hash_gettable_params[] = {
-    OSSL_PARAM_size_t(OSSL_DIGEST_PARAM_SIZE, NULL),
-    OSSL_PARAM_size_t(OSSL_DIGEST_PARAM_BLOCK_SIZE, NULL),
-    OSSL_PARAM_int(OSSL_DIGEST_PARAM_XOF, NULL),
-    OSSL_PARAM_END};
-
-static const OSSL_PARAM *provider_belt_hash_gettable_params(void *provctx) {
-    (void)provctx;
-    return bee2_belt_hash_gettable_params;
-}
-
 static int provider_belt_hash_get_params(OSSL_PARAM params[]) {
-    OSSL_PARAM *p;
-
-    p = OSSL_PARAM_locate(params, OSSL_DIGEST_PARAM_SIZE);
-    if (p && !OSSL_PARAM_set_size_t(p, BELT_HASH_DIGEST_SIZE))
-        return 0;
-
-    /* BELT-Hash processes data in 32-byte (256-bit) blocks internally. */
-    p = OSSL_PARAM_locate(params, OSSL_DIGEST_PARAM_BLOCK_SIZE);
-    if (p && !OSSL_PARAM_set_size_t(p, 32))
-        return 0;
-
-    p = OSSL_PARAM_locate(params, OSSL_DIGEST_PARAM_XOF);
-    if (p && !OSSL_PARAM_set_int(p, 0))
-        return 0;
-
-    return 1;
+    return bee2_digest_get_params(params, BELT_HASH_DIGEST_SIZE, 32);
 }
 
 /* ------------------------------------------------------------------ */
@@ -131,5 +101,5 @@ const OSSL_DISPATCH bee2_belt_hash_functions[] = {
     {OSSL_FUNC_DIGEST_FINAL, (void (*)(void))provider_belt_hash_final},
     {OSSL_FUNC_DIGEST_DIGEST, (void (*)(void))provider_belt_hash_digest},
     {OSSL_FUNC_DIGEST_GET_PARAMS, (void (*)(void))provider_belt_hash_get_params},
-    {OSSL_FUNC_DIGEST_GETTABLE_PARAMS, (void (*)(void))provider_belt_hash_gettable_params},
+    {OSSL_FUNC_DIGEST_GETTABLE_PARAMS, (void (*)(void))bee2_digest_gettable_params},
     {0, NULL}};

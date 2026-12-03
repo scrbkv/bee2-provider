@@ -128,6 +128,17 @@ int bee2_bign_keypair_generate(const bee2_bign_variant_t *variant,
     return ok;
 }
 
+int bee2_bign_key_agree(const bee2_bign_variant_t *variant, unsigned char *secret,
+                        size_t secret_len, const unsigned char *priv, const unsigned char *pub) {
+    if (variant == &bee2_bign_var_256)
+        return bign128DH(secret, priv, pub, secret_len) == ERR_OK;
+    if (variant == &bee2_bign_var_384)
+        return bign192DH(secret, priv, pub, secret_len) == ERR_OK;
+    if (variant == &bee2_bign_var_512)
+        return bign256DH(secret, priv, pub, secret_len) == ERR_OK;
+    return 0;
+}
+
 int bee2_bign_key_wrap(const bee2_bign_variant_t *variant, unsigned char *token,
                        const unsigned char *key, size_t len,
                        const unsigned char header[16], const unsigned char *pub,

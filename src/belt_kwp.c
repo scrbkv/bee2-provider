@@ -7,7 +7,8 @@
  *
  *   Key     : 16/24/32 bytes (128/192/256-bit)
  *   Header  : 16 bytes — initial authentication vector, passed as the IV
- *             parameter; defaults to all-zeros when not supplied
+ *             parameter; starts at all zeros in a fresh context. Reinitializing
+ *             without an IV retains the existing header.
  *
  * Lengths:
  *   Plaintext  (encrypt input)  : any length at least 16 bytes

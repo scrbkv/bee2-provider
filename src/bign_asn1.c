@@ -152,10 +152,11 @@ static const bee2_bign_variant_t *variant_from_alg_params(
     return NULL;
 }
 
-static ASN1_STRING *encode_explicit_domain_params(const bee2_bign_key_t *key)
+static ASN1_STRING *encode_explicit_domain_params(const bee2_bign_variant_t *variant,
+                                                   int cofactor)
 {
     unsigned char der[BIGN_EC_PARAMS_DER_MAX];
-    size_t length = encode_curve(key->variant, key->encode_cofactor, der);
+    size_t length = encode_curve(variant, cofactor, der);
     ASN1_STRING *sequence = length != 0 ? ASN1_STRING_type_new(V_ASN1_SEQUENCE) : NULL;
 
     if (sequence != NULL && !bign_asn1_string_set(sequence, der, (int)length)) {
@@ -165,17 +166,16 @@ static ASN1_STRING *encode_explicit_domain_params(const bee2_bign_key_t *key)
     return sequence;
 }
 
-static int bign_encode_algorithm_params(const bee2_bign_key_t *key,
+static int bign_encode_algorithm_params(const bee2_bign_variant_t *variant,
+                                        int explicit_params, int cofactor,
                                         int *parameter_type, void **parameter_value)
 {
-    if (!key || !key->variant || !parameter_type || !parameter_value)
-        return 0;
-    if (key->encode_explicit) {
+    if (explicit_params) {
         *parameter_type = V_ASN1_SEQUENCE;
-        *parameter_value = encode_explicit_domain_params(key);
+        *parameter_value = encode_explicit_domain_params(variant, cofactor);
     } else {
         *parameter_type = V_ASN1_OBJECT;
-        *parameter_value = OBJ_txt2obj(key->variant->curve_oid, 1);
+        *parameter_value = OBJ_txt2obj(variant->curve_oid, 1);
     }
     return *parameter_value != NULL;
 }
@@ -193,7 +193,6 @@ static PKCS8_PRIV_KEY_INFO *bign_make_pkcs8(const unsigned char *scalar,
                                             const bee2_bign_variant_t *variant,
                                             int explicit_params, int cofactor)
 {
-    bee2_bign_key_t encoding = {0};
     PKCS8_PRIV_KEY_INFO *p8 = NULL;
     ASN1_OBJECT *alg = NULL;
     void *parameters = NULL;
@@ -201,15 +200,13 @@ static PKCS8_PRIV_KEY_INFO *bign_make_pkcs8(const unsigned char *scalar,
     size_t priv_len;
     int parameter_type = V_ASN1_UNDEF;
 
-    encoding.variant = variant;
-    encoding.encode_explicit = explicit_params;
-    encoding.encode_cofactor = cofactor;
     priv_len = bee2_bign_priv_len(variant);
     priv = OPENSSL_memdup(scalar, priv_len);
     p8 = PKCS8_PRIV_KEY_INFO_new();
     alg = OBJ_txt2obj(BEE2_OID_BIGN_PUBKEY, 1);
     if (priv == NULL || p8 == NULL || alg == NULL ||
-        !bign_encode_algorithm_params(&encoding, &parameter_type, &parameters) ||
+        !bign_encode_algorithm_params(variant, explicit_params, cofactor,
+                                      &parameter_type, &parameters) ||
         !PKCS8_pkey_set0(p8, alg, 0, parameter_type, parameters,
                          priv, (int)priv_len)) {
         PKCS8_PRIV_KEY_INFO_free(p8);
@@ -360,7 +357,8 @@ X509_PUBKEY *bee2_bign_asn1_spki(const bee2_bign_key_t *key)
     spki = X509_PUBKEY_new();
     algorithm = OBJ_txt2obj(BEE2_OID_BIGN_PUBKEY, 1);
     if (pub == NULL || spki == NULL || algorithm == NULL ||
-        !bign_encode_algorithm_params(key, &type, &parameters))
+        !bign_encode_algorithm_params(key->variant, key->encode_explicit,
+                                      key->encode_cofactor, &type, &parameters))
         goto end;
     if (key->has_pub)
         memcpy(pub, key->pub, length);

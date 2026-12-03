@@ -44,7 +44,9 @@ static void belt_pbkdf_reset(void *vctx) {
 static int belt_pbkdf_set_ctx_params(void *vctx, const OSSL_PARAM params[]) {
     bee2_belt_pbkdf_ctx_t *ctx = vctx;
     const OSSL_PARAM *pwd, *salt, *iter_param;
+    const void *pwd_data = NULL, *salt_data = NULL;
     unsigned char *new_pwd = NULL, *new_salt = NULL;
+    size_t pwd_len = 0, salt_len = 0;
     uint64_t iter;
 
     if (!params)
@@ -56,29 +58,27 @@ static int belt_pbkdf_set_ctx_params(void *vctx, const OSSL_PARAM params[]) {
     if (iter_param && (!OSSL_PARAM_get_uint64(iter_param, &iter) ||
                        iter == 0 || iter > SIZE_MAX))
         return 0;
-    if ((pwd && (pwd->data_type != OSSL_PARAM_OCTET_STRING ||
-                 (pwd->data == NULL && pwd->data_size != 0))) ||
-        (salt && (salt->data_type != OSSL_PARAM_OCTET_STRING ||
-                  (salt->data == NULL && salt->data_size != 0))))
+    if ((pwd && (!OSSL_PARAM_get_octet_string_ptr(pwd, &pwd_data, &pwd_len) ||
+                 (pwd_len != 0 && pwd_data == NULL))) ||
+        (salt && (!OSSL_PARAM_get_octet_string_ptr(salt, &salt_data, &salt_len) ||
+                  (salt_len != 0 && salt_data == NULL))))
         return 0;
-    if (pwd && pwd->data_size != 0 &&
-        (new_pwd = OPENSSL_memdup(pwd->data, pwd->data_size)) == NULL)
+    if (pwd_len != 0 && (new_pwd = OPENSSL_memdup(pwd_data, pwd_len)) == NULL)
         return 0;
-    if (salt && salt->data_size != 0 &&
-        (new_salt = OPENSSL_memdup(salt->data, salt->data_size)) == NULL) {
-        OPENSSL_clear_free(new_pwd, pwd ? pwd->data_size : 0);
+    if (salt_len != 0 && (new_salt = OPENSSL_memdup(salt_data, salt_len)) == NULL) {
+        OPENSSL_clear_free(new_pwd, pwd_len);
         return 0;
     }
     if (pwd) {
         OPENSSL_clear_free(ctx->password, ctx->password_len);
         ctx->password = new_pwd;
-        ctx->password_len = pwd->data_size;
+        ctx->password_len = pwd_len;
         ctx->password_set = 1;
     }
     if (salt) {
         OPENSSL_clear_free(ctx->salt, ctx->salt_len);
         ctx->salt = new_salt;
-        ctx->salt_len = salt->data_size;
+        ctx->salt_len = salt_len;
         ctx->salt_set = 1;
     }
     ctx->iter = (size_t)iter;

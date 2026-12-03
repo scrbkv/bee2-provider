@@ -25,6 +25,15 @@ function(check_stb file count salt)
         message(FATAL_ERROR "STB PBES2 mismatch: ${err}")
     endif()
 endfunction()
+function(check_store path)
+    execute_process(COMMAND "${OPENSSL_EXECUTABLE}" storeutl ${prov}
+        -keys -noout -passin "${pass}" "file:${path}"
+        RESULT_VARIABLE result OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT "${result}" STREQUAL "0" OR
+       NOT out MATCHES "0: Pkey" OR NOT out MATCHES "Total found: 1([^0-9]|$)")
+        message(FATAL_ERROR "Encrypted BIGN STORE load failed for ${path}: ${out}${err}")
+    endif()
+endfunction()
 function(compare_pub a b)
     file(SHA256 "${a}" hash_a)
     file(SHA256 "${b}" hash_b)
@@ -71,6 +80,14 @@ check_stb("${pkey_enc}" 10000 16)
 openssl_ok(pkey ${prov} -in "${pkey_enc}" -passin "${pass}"
     -pubout -out "${pkey_pub}")
 compare_pub("${original_pub}" "${pkey_pub}")
+
+# Exercise the file: loader as well as pkey. Extract the DER envelope
+# from the verified Annex E PEM; genpkey -outform DER can emit plaintext
+# even when a cipher is given (e.g. OpenSSL 3.5).
+set(pkey_enc_der "${WORK_DIRECTORY}/pkey.enc.der")
+openssl_ok(asn1parse -inform PEM -in "${pkey_enc}" -out "${pkey_enc_der}" -noout)
+check_store("${pkey_enc}")
+check_store("${pkey_enc_der}")
 
 # -encopt is only available in OpenSSL >= 4.0.
 if(OPENSSL_VERSION VERSION_GREATER_EQUAL "4.0")

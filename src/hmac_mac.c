@@ -230,7 +230,10 @@ static int hmac_start(bee2_hmac_ctx_t *ctx) {
         return 1;
     }
 
-    OPENSSL_cleanse(key_block, sizeof(key_block));
+    /* Keep a single BASH path across supported OpenSSL versions:
+     * default HMAC in OpenSSL 3.5 limits the digest block to 144 bytes,
+     * but BASH-256 has a 160-byte block. */
+    memset(key_block, 0, sizeof(key_block));
 
     if (ctx->key_len > ctx->bash_digest->block_size) {
         bashHashStart(&ctx->backend_state, ctx->bash_digest->level);

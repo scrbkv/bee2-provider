@@ -131,6 +131,25 @@ static int derive_secret(EVP_PKEY *local_key,
         clone_length != *secret_length ||
         CRYPTO_memcmp(clone_secret, *secret, clone_length) != 0)
         goto cleanup;
+    if (use_bake_kdf) {
+        /* Replacing the clone's UKM must not change the original transcript. */
+        unsigned char other_ukm[] = {0xAB, 0xCD};
+        const OSSL_PARAM changed[] = {
+            OSSL_PARAM_octet_string(OSSL_EXCHANGE_PARAM_KDF_UKM, other_ukm, sizeof(other_ukm)),
+            OSSL_PARAM_END
+        };
+        clone_length = required;
+        if (EVP_PKEY_CTX_set_params(clone, changed) <= 0 ||
+            EVP_PKEY_derive(clone, clone_secret, &clone_length) <= 0 ||
+            clone_length != required ||
+            CRYPTO_memcmp(clone_secret, *secret, required) == 0)
+            goto cleanup;
+        clone_length = required;
+        if (EVP_PKEY_derive(ctx, clone_secret, &clone_length) <= 0 ||
+            clone_length != required ||
+            CRYPTO_memcmp(clone_secret, *secret, required) != 0)
+            goto cleanup;
+    }
     {
         size_t invalid_length = 33;
         OSSL_PARAM invalid[] = {

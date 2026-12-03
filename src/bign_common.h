@@ -55,6 +55,8 @@ int bee2_bign_derive_pubkey(const bee2_bign_variant_t *variant,
 int bee2_bign_keypair_generate(const bee2_bign_variant_t *variant,
                                unsigned char *priv, unsigned char *pub,
                                OSSL_LIB_CTX *libctx);
+int bee2_bign_key_agree(const bee2_bign_variant_t *variant, unsigned char *secret,
+                        size_t secret_len, const unsigned char *priv, const unsigned char *pub);
 int bee2_bign_key_wrap(const bee2_bign_variant_t *variant, unsigned char *token,
                        const unsigned char *key, size_t len,
                        const unsigned char header[16], const unsigned char *pub,
