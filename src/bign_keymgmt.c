@@ -21,6 +21,7 @@ static const OSSL_PARAM bee2_bign_keymgmt_impexp_types[] = {
     OSSL_PARAM_octet_string(OSSL_PKEY_PARAM_PUB_KEY, NULL, 0),
     OSSL_PARAM_octet_string(OSSL_PKEY_PARAM_ENCODED_PUBLIC_KEY, NULL, 0),
     OSSL_PARAM_utf8_string(OSSL_PKEY_PARAM_EC_ENCODING, NULL, 0),
+    OSSL_PARAM_utf8_string(BEE2_PKEY_PARAM_ENC_PARAMS, NULL, 0),
     OSSL_PARAM_END};
 
 static const OSSL_PARAM bee2_bign_keymgmt_gettable_params[] = {
@@ -400,7 +401,7 @@ static const OSSL_PARAM *bign_import_types_ex(void *provctx, int selection) {
 
 int bee2_bign_export_params(void *vkey, int selection, OSSL_CALLBACK *param_cb, void *cbarg) {
     const bee2_bign_key_t *key = vkey;
-    OSSL_PARAM params[6];
+    OSSL_PARAM params[7];
     unsigned char derived[BEE2_BIGN_MAX_WORDS * 16] = {0};
     const unsigned char *pub = NULL;
     size_t n = 0, priv_len, pub_len;
@@ -417,8 +418,12 @@ int bee2_bign_export_params(void *vkey, int selection, OSSL_CALLBACK *param_cb, 
                      OSSL_KEYMGMT_SELECT_PUBLIC_KEY | OSSL_KEYMGMT_SELECT_PRIVATE_KEY))
         params[n++] = OSSL_PARAM_construct_utf8_string(
             OSSL_PKEY_PARAM_GROUP_NAME, (char *)key->variant->curve_oid, 0);
-    if (selection & OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS)
+    if (selection & OSSL_KEYMGMT_SELECT_DOMAIN_PARAMETERS) {
         params[n++] = OSSL_PARAM_construct_utf8_string(OSSL_PKEY_PARAM_EC_ENCODING, encoding, 0);
+        if (key->encode_explicit && key->encode_cofactor)
+            params[n++] = OSSL_PARAM_construct_utf8_string(
+                BEE2_PKEY_PARAM_ENC_PARAMS, "cofactor", 0);
+    }
 
     if (selection & OSSL_KEYMGMT_SELECT_PUBLIC_KEY) {
         if (!bign_public_bytes(key, derived, &pub))
