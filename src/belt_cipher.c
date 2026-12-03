@@ -31,10 +31,6 @@
 #define BEE2_EVP_CIPH_BDE_MODE 0u
 #define BEE2_CIPHER_PARAM_BEE2_MODE "bee2-mode"
 
-/* ------------------------------------------------------------------ */
-/*  Context                                                             */
-/* ------------------------------------------------------------------ */
-
 typedef void (*belt_mode_restart_fn)(bee2_belt_mode_ctx_t *context);
 typedef void (*belt_mode_set_key_fn)(bee2_belt_mode_ctx_t *context,
                                      const void *key,
@@ -106,10 +102,6 @@ typedef struct {
     int stolen;
     int finalized;
 } bee2_belt_ctx_t;
-
-/* ------------------------------------------------------------------ */
-/*  Internal helpers                                                    */
-/* ------------------------------------------------------------------ */
 
 /* Keep the OpenSSL-facing IV state in step with Bee2's stream modes. */
 static void belt_reset_iv_state(bee2_belt_ctx_t *c) {
@@ -187,10 +179,6 @@ static void belt_process_block(bee2_belt_ctx_t *c, const octet *in, octet *out) 
         memcpy(c->updated_iv, out, sizeof(c->updated_iv));
 }
 
-/* ------------------------------------------------------------------ */
-/*  Lifecycle                                                           */
-/* ------------------------------------------------------------------ */
-
 static void *
 belt_newctx_mode(void *provctx, const belt_mode_descriptor_t *mode, size_t fixed_key_len) {
     (void)provctx;
@@ -237,10 +225,6 @@ static void *belt_dupctx(void *vctx) {
     memcpy(dst, src, sizeof(*dst));
     return dst;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Init (encrypt / decrypt)                                            */
-/* ------------------------------------------------------------------ */
 
 static int belt_set_ctx_params(void *vctx, const OSSL_PARAM params[]);
 
@@ -298,10 +282,6 @@ static int belt_decrypt_init(void *vctx,
                              const OSSL_PARAM params[]) {
     return belt_init(vctx, key, keylen, iv, ivlen, 0, params);
 }
-
-/* ------------------------------------------------------------------ */
-/*  Update and final                                                 */
-/* ------------------------------------------------------------------ */
 
 static int belt_update(void *vctx,
                        unsigned char *out,
@@ -510,10 +490,6 @@ static int belt_cipher(void *vctx,
     return 1;
 }
 
-/* ------------------------------------------------------------------ */
-/*  Algorithm parameters (static / per-algorithm, no context)          */
-/* ------------------------------------------------------------------ */
-
 static const OSSL_PARAM bee2_cipher_gettable_params[] = {
     OSSL_PARAM_size_t(OSSL_CIPHER_PARAM_KEYLEN, NULL),
     OSSL_PARAM_size_t(OSSL_CIPHER_PARAM_IVLEN, NULL),
@@ -575,10 +551,6 @@ BELT_GET_PARAMS(256, ctr, BELT_IV_SIZE, 1, BEE2_EVP_CIPH_CTR_MODE)
 BELT_GET_PARAMS(128, bde, BELT_IV_SIZE, BELT_BLOCK_SIZE, BEE2_EVP_CIPH_BDE_MODE)
 BELT_GET_PARAMS(192, bde, BELT_IV_SIZE, BELT_BLOCK_SIZE, BEE2_EVP_CIPH_BDE_MODE)
 BELT_GET_PARAMS(256, bde, BELT_IV_SIZE, BELT_BLOCK_SIZE, BEE2_EVP_CIPH_BDE_MODE)
-
-/* ------------------------------------------------------------------ */
-/*  Context parameters                                                  */
-/* ------------------------------------------------------------------ */
 
 static const OSSL_PARAM bee2_cipher_ctx_gettable[] = {
     OSSL_PARAM_uint(OSSL_CIPHER_PARAM_PADDING, NULL),
@@ -733,10 +705,6 @@ static int belt_set_ctx_params(void *vctx, const OSSL_PARAM params[]) {
     c->padding = new_padding;
     return 1;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Dispatch tables                                                     */
-/* ------------------------------------------------------------------ */
 
 #define BELT_DISPATCH(KEYBITS, MODE_LC) \
     const OSSL_DISPATCH bee2_belt_##KEYBITS##_##MODE_LC##_functions[] = { \

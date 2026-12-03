@@ -23,10 +23,6 @@
 #include "provider.h"
 #include "provider_util.h"
 
-/* ------------------------------------------------------------------ */
-/*  Variant descriptors                                                 */
-/* ------------------------------------------------------------------ */
-
 typedef struct {
     size_t output_size; /* digest length in bytes */
     size_t block_size;  /* sponge rate in bytes   */
@@ -43,18 +39,10 @@ static const bash_variant_t bash_sec128 = {32, 160, 128};
 static const bash_variant_t bash_sec192 = {48, 144, 192};
 static const bash_variant_t bash_sec256 = {64, 128, 256};
 
-/* ------------------------------------------------------------------ */
-/*  Context                                                             */
-/* ------------------------------------------------------------------ */
-
 typedef struct {
     bash_hash_ctx_t backend_state;
     const bash_variant_t *var;
 } bee2_bash_ctx_t;
-
-/* ------------------------------------------------------------------ */
-/*  Lifecycle                                                           */
-/* ------------------------------------------------------------------ */
 
 static void *bash_newctx(void *provctx, const bash_variant_t *var) {
     (void)provctx;
@@ -85,10 +73,6 @@ static void *bash384_newctx(void *p) {
 static void *bash512_newctx(void *p) {
     return bash_newctx(p, &bash_sec256);
 }
-
-/* ------------------------------------------------------------------ */
-/*  Hash operations                                                     */
-/* ------------------------------------------------------------------ */
 
 static int bash_init(void *vctx, const OSSL_PARAM params[]) {
     bee2_bash_ctx_t *c = vctx;
@@ -138,10 +122,6 @@ BASH_DIGEST_FN(256, 128)
 BASH_DIGEST_FN(384, 192)
 BASH_DIGEST_FN(512, 256)
 
-/* ------------------------------------------------------------------ */
-/*  Algorithm parameters                                                */
-/* ------------------------------------------------------------------ */
-
 static int bash256_get_params(OSSL_PARAM p[]) {
     return bee2_digest_get_params(p, bash_sec128.output_size, bash_sec128.block_size);
 }
@@ -151,10 +131,6 @@ static int bash384_get_params(OSSL_PARAM p[]) {
 static int bash512_get_params(OSSL_PARAM p[]) {
     return bee2_digest_get_params(p, bash_sec256.output_size, bash_sec256.block_size);
 }
-
-/* ------------------------------------------------------------------ */
-/*  Dispatch tables — named by OUTPUT size (not security level)         */
-/* ------------------------------------------------------------------ */
 
 #define BASH_DISPATCH(OUTBITS) \
     const OSSL_DISPATCH bee2_bash##OUTBITS##_functions[] = { \

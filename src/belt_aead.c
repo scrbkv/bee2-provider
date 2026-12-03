@@ -29,15 +29,7 @@
 
 #include <openssl/crypto.h>
 
-/* ------------------------------------------------------------------ */
-/*  Constants                                                           */
-/* ------------------------------------------------------------------ */
-
 #define BELT_AEAD_TAG_SIZE BELT_MAC_SIZE /* 8 bytes */
-
-/* ------------------------------------------------------------------ */
-/*  Context                                                             */
-/* ------------------------------------------------------------------ */
 
 typedef void (*belt_aead_restart_fn)(bee2_belt_mode_ctx_t *context);
 typedef void (*belt_aead_set_key_fn)(bee2_belt_mode_ctx_t *context,
@@ -89,10 +81,6 @@ typedef struct {
     int finalized;
 } bee2_belt_aead_ctx_t;
 
-/* ------------------------------------------------------------------ */
-/*  Lifecycle                                                           */
-/* ------------------------------------------------------------------ */
-
 static void *belt_aead_newctx_for_algorithm(void *provctx,
                                             const belt_aead_descriptor_t *algorithm,
                                             size_t fixed_key_len) {
@@ -125,10 +113,6 @@ static void belt_aead_freectx(void *vctx) {
 static void *belt_aead_dupctx(void *vctx) {
     return OPENSSL_memdup(vctx, sizeof(bee2_belt_aead_ctx_t));
 }
-
-/* ------------------------------------------------------------------ */
-/*  Init                                                                */
-/* ------------------------------------------------------------------ */
 
 static int belt_aead_set_ctx_params(void *vctx, const OSSL_PARAM params[]);
 
@@ -226,10 +210,6 @@ static int belt_aead_update(void *vctx,
     return 1;
 }
 
-/* ------------------------------------------------------------------ */
-/*  Final                                                               */
-/* ------------------------------------------------------------------ */
-
 static int belt_aead_final(void *vctx, unsigned char *out, size_t *outl, size_t outsize) {
     bee2_belt_aead_ctx_t *c = vctx;
     (void)out;
@@ -261,10 +241,6 @@ static int belt_aead_final(void *vctx, unsigned char *out, size_t *outl, size_t 
     return 1;
 }
 
-/* ------------------------------------------------------------------ */
-/*  One-shot cipher                                                     */
-/* ------------------------------------------------------------------ */
-
 static int belt_aead_cipher(void *vctx,
                             unsigned char *out,
                             size_t *outl,
@@ -281,10 +257,6 @@ static int belt_aead_cipher(void *vctx,
     *outl = upd + fin;
     return 1;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Context parameters                                                  */
-/* ------------------------------------------------------------------ */
 
 static const OSSL_PARAM bee2_aead_ctx_gettable[] = {
     OSSL_PARAM_size_t(OSSL_CIPHER_PARAM_KEYLEN, NULL),
@@ -371,10 +343,6 @@ static int belt_aead_set_ctx_params(void *vctx, const OSSL_PARAM params[]) {
     return 1;
 }
 
-/* ------------------------------------------------------------------ */
-/*  Algorithm parameters (static)                                       */
-/* ------------------------------------------------------------------ */
-
 static const OSSL_PARAM bee2_aead_gettable_params[] = {
     OSSL_PARAM_size_t(OSSL_CIPHER_PARAM_KEYLEN, NULL),
     OSSL_PARAM_size_t(OSSL_CIPHER_PARAM_IVLEN, NULL),
@@ -425,10 +393,6 @@ BELT_AEAD_GET_PARAMS(256, che)
 BELT_AEAD_GET_PARAMS(128, dwp)
 BELT_AEAD_GET_PARAMS(192, dwp)
 BELT_AEAD_GET_PARAMS(256, dwp)
-
-/* ------------------------------------------------------------------ */
-/*  Dispatch tables                                                      */
-/* ------------------------------------------------------------------ */
 
 #define BELT_AEAD_DISPATCH(KEYBITS, MODE_LC) \
     const OSSL_DISPATCH bee2_belt_##KEYBITS##_##MODE_LC##_functions[] = { \
