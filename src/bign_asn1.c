@@ -3,6 +3,7 @@
 #include "bign_der_frame.h"
 #include "bign_stb_pbes2.h"
 #include "bee2_oids.h"
+#include "provider.h"
 #include <limits.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -560,7 +561,7 @@ X509_SIG *bee2_stb_pbes2_protect(const unsigned char *scalar, size_t scalar_len,
         goto end;
     length = i2d_X509_SIG(encrypted, NULL);
     if (length <= 0 || (size_t)length > BIGN_MAX_KEY_INPUT ||
-        beltPBKDF2(key, password, password_len, iterations, salt, salt_len) != ERR_OK ||
+        !bee2_pbkdf2(libctx, key, password, password_len, salt, salt_len, iterations) ||
         beltKWPWrap(wrapped, scalar, scalar_len, NULL, key, sizeof(key)) != ERR_OK ||
         !ASN1_OCTET_STRING_set(ciphertext, wrapped, (int)(scalar_len + 16)))
         goto end;
@@ -662,7 +663,7 @@ int bee2_stb_pbes2_is_stb(const X509_SIG *encrypted)
 
 static PKCS8_PRIV_KEY_INFO *unprotect(const X509_SIG *encrypted, const PBE2PARAM *pbe,
                                      const unsigned char *password, size_t password_len,
-                                     unsigned int max_iterations)
+                                     unsigned int max_iterations, OSSL_LIB_CTX *libctx)
 {
     const ASN1_OCTET_STRING *ciphertext, *salt;
     PBKDF2PARAM *kdf;
@@ -696,8 +697,8 @@ static PKCS8_PRIV_KEY_INFO *unprotect(const X509_SIG *encrypted, const PBE2PARAM
     salt = kdf->salt->value.octet_string;
     salt_len = asn_length(salt);
     if (salt_len <= BIGN_MAX_KEY_INPUT &&
-        beltPBKDF2(key, password, password_len, (size_t)iterations,
-                   ASN1_STRING_get0_data(salt), salt_len) == ERR_OK &&
+        bee2_pbkdf2(libctx, key, password, password_len,
+                    ASN1_STRING_get0_data(salt), salt_len, (size_t)iterations) &&
         beltKWPUnwrap(scalar, ASN1_STRING_get0_data(ciphertext), wrapped_len,
                       NULL, key, sizeof(key)) == ERR_OK)
         p8 = bign_make_pkcs8(scalar, variant, 0, 0);
@@ -719,7 +720,7 @@ PKCS8_PRIV_KEY_INFO *bee2_stb_pbes2_decrypt(const X509_SIG *encrypted,
     if (recognised == NULL)
         return NULL;
     pbe = parse_stb_pbes2(encrypted, recognised);
-    p8 = unprotect(encrypted, pbe, password, password_len, max_iterations);
+    p8 = unprotect(encrypted, pbe, password, password_len, max_iterations, NULL);
     PBE2PARAM_free(pbe);
     return p8;
 }
@@ -745,7 +746,7 @@ static PKCS8_PRIV_KEY_INFO *decode_encrypted(const bee2_bign_decoder_ctx_t *ctx,
         pw_cb(password, sizeof(password), &password_len, NULL, pw_cbarg) &&
         password_len <= sizeof(password)) {
         p8 = unprotect(encrypted, pbe, (const unsigned char *)password,
-                       password_len, ctx->max_pbkdf2_iterations);
+                       password_len, ctx->max_pbkdf2_iterations, ctx->libctx);
     }
     OPENSSL_cleanse(password, sizeof(password));
     PBE2PARAM_free(pbe);

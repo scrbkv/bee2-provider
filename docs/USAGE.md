@@ -17,6 +17,9 @@ private scalar with a zero header. The decoder recovers the named curve
 from the scalar length; explicit-parameter encoding is not preserved.
 Selecting a supported conventional CBC cipher (for example
 `AES-256-CBC`) instead uses OpenSSL's ordinary PBES2 over PKCS#8.
+When the OpenSSL default provider is loaded, BELT-PBKDF and STB PBES2
+use OpenSSL PBKDF2 with Bee2's belt-hash. Without the default provider
+they use Bee2's PBKDF2 and produce the same derived key.
 
 Generate and encrypt a BIGN key using stock OpenSSL (load the `default` and
 `bee2_provider` providers; set `OPENSSL_MODULES` or use `-provider-path`):

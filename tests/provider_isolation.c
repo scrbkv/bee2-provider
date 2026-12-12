@@ -51,7 +51,7 @@ int main(int argc, char **argv) {
     if (!bee2 || !check_standalone_pbkdf(libctx))
         goto end;
     def = OSSL_PROVIDER_load(libctx, "default");
-    if (!def)
+    if (!def || !check_standalone_pbkdf(libctx))
         goto end;
     gen = EVP_PKEY_CTX_new_from_name(libctx, "bign-256", "provider=bee2");
     if (!gen || EVP_PKEY_keygen_init(gen) <= 0 ||

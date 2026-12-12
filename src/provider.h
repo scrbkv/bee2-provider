@@ -100,6 +100,9 @@ extern const OSSL_DISPATCH bee2_belt_mac256_functions[];
 
 /* ---- KDF dispatch tables ------------------------------------------ */
 
+int bee2_pbkdf2(OSSL_LIB_CTX *libctx, unsigned char key[32],
+                const unsigned char *password, size_t password_len,
+                const unsigned char *salt, size_t salt_len, size_t iterations);
 extern const OSSL_DISPATCH bee2_belt_pbkdf_functions[];
 
 /* ---- RAND dispatch tables ----------------------------------------- */
