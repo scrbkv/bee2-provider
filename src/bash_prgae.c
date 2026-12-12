@@ -30,10 +30,6 @@
 
 #include <openssl/crypto.h>
 
-/* ------------------------------------------------------------------ */
-/*  Variant descriptor                                                  */
-/* ------------------------------------------------------------------ */
-
 typedef struct {
     size_t level;        /* BASH security level */
     size_t d;            /* PRG mode parameter */
@@ -48,10 +44,6 @@ static const bash_prgae_variant_t bash_prgae_variant_1921 = {192, 1, 24, 24, 24}
 static const bash_prgae_variant_t bash_prgae_variant_1922 = {192, 2, 24, 24, 24};
 static const bash_prgae_variant_t bash_prgae_variant_2561 = {256, 1, 32, 32, 32};
 static const bash_prgae_variant_t bash_prgae_variant_2562 = {256, 2, 32, 32, 32};
-
-/* ------------------------------------------------------------------ */
-/*  Context                                                             */
-/* ------------------------------------------------------------------ */
 
 typedef struct {
     bash_prgae_ctx_t backend_state;
@@ -69,20 +61,12 @@ typedef struct {
     int finalized;
 } bee2_bash_prgae_ctx_t;
 
-/* ------------------------------------------------------------------ */
-/*  Internal helpers                                                    */
-/* ------------------------------------------------------------------ */
-
 static void bash_prgae_start(bee2_bash_prgae_ctx_t *c) {
     if (c->backend_state.key_set && c->backend_state.iv_set)
         bashPrgStart(&c->backend_state.state, c->variant->level, c->variant->d,
                      c->backend_state.iv, c->backend_state.iv_len,
                      c->backend_state.key, c->backend_state.key_len);
 }
-
-/* ------------------------------------------------------------------ */
-/*  Lifecycle                                                           */
-/* ------------------------------------------------------------------ */
 
 static void *bash_prgae_newctx_for_variant(void *provctx, const bash_prgae_variant_t *variant) {
     (void)provctx;
@@ -121,10 +105,6 @@ BASH_PRGAE_NEWCTX(1922)
 BASH_PRGAE_NEWCTX(2561)
 
 BASH_PRGAE_NEWCTX(2562)
-
-/* ------------------------------------------------------------------ */
-/*  Init                                                              */
-/* ------------------------------------------------------------------ */
 
 static int bash_prgae_set_ctx_params(void *vctx, const OSSL_PARAM params[]);
 
@@ -192,10 +172,6 @@ static int bash_prgae_decrypt_init(void *vctx,
     return bash_prgae_init(vctx, key, keylen, iv, ivlen, 0, params);
 }
 
-/* ------------------------------------------------------------------ */
-/*  Update                                                              */
-/* ------------------------------------------------------------------ */
-
 static int bash_prgae_update(void *vctx,
                              unsigned char *out,
                              size_t *outl,
@@ -241,10 +217,6 @@ static int bash_prgae_update(void *vctx,
     }
     return 1;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Final                                                               */
-/* ------------------------------------------------------------------ */
 
 static int bash_prgae_final(void *vctx, unsigned char *out, size_t *outl, size_t outsize) {
     bee2_bash_prgae_ctx_t *c = vctx;
@@ -300,10 +272,6 @@ static int bash_prgae_cipher(void *vctx,
     *outl = upd + fin;
     return 1;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Parameters                                                          */
-/* ------------------------------------------------------------------ */
 
 static const OSSL_PARAM bee2_bash_prgae_gettable_params[] = {
     OSSL_PARAM_size_t(OSSL_CIPHER_PARAM_KEYLEN, NULL),
@@ -484,10 +452,6 @@ static int bash_prgae_set_ctx_params(void *vctx, const OSSL_PARAM params[]) {
     }
     return 1;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Dispatch tables                                                     */
-/* ------------------------------------------------------------------ */
 
 #define BASH_PRGAE_DISPATCH(SFX) \
     const OSSL_DISPATCH bee2_bash_prgae_##SFX##_functions[] = { \

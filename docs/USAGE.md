@@ -1,0 +1,99 @@
+# Using Bee2 Provider
+
+## BIGN keys
+
+BIGN private keys use PKCS#8 `PrivateKeyInfo` and
+`EncryptedPrivateKeyInfo`; public keys use `SubjectPublicKeyInfo`. Both DER
+and PEM work with OpenSSL's `file:` STORE loader.
+
+The decoder accepts the three standard BIGN curves, by name or as
+explicit parameters. Inherited parameters are not supported. The input
+limits are 2 MiB for PEM text and 1 MiB for DER.
+
+Select a cipher explicitly to encrypt. `OSSL_ENCODER_CTX_set_cipher()`
+accepts `"default"` or `"belt-kwp256"` for STB 34.101.45 Annex E:
+PBKDF2-HMAC-HBELT derives a 32-byte key, and BELT-KWP-256 wraps the raw
+private scalar with a zero header. The decoder recovers the named curve
+from the scalar length; explicit-parameter encoding is not preserved.
+Selecting a supported conventional CBC cipher (for example
+`AES-256-CBC`) instead uses OpenSSL's ordinary PBES2 over PKCS#8.
+
+Generate and encrypt a BIGN key using stock OpenSSL (load the `default` and
+`bee2_provider` providers; set `OPENSSL_MODULES` or use `-provider-path`):
+
+```sh
+openssl genpkey -provider default -provider bee2_provider \
+    -algorithm bign-256 -belt-kwp256 -pass env:BIGN_PASSWORD -out key.pem
+openssl pkey -provider default -provider bee2_provider \
+    -in key.pem -passin env:BIGN_PASSWORD -pubout -out key.pub.pem
+```
+
+For an existing unencrypted key, use `openssl pkey -in plain.pem
+-belt-kwp256 -passout env:BIGN_PASSWORD -out key.pem` with the providers
+loaded. A password without an explicitly selected cipher does not enable
+encryption in stock OpenSSL.
+
+**Use PEM for encrypted private-key output from the CLI.** In OpenSSL 3.5,
+`genpkey -outform DER` can silently write an unencrypted private key even
+when a cipher and password are supplied; `pkey` rejects encryption with DER
+output. For encrypted DER use `OSSL_ENCODER` with the DER output type
+and an explicitly configured cipher, or extract the DER payload from an
+already verified `ENCRYPTED PRIVATE KEY` PEM file without decoding the key.
+
+OpenSSL 4.0 and later accept provider encoder options from the command line:
+
+```sh
+openssl genpkey -provider default -provider bee2_provider \
+    -algorithm bign-256 -belt-kwp256 -pass env:BIGN_PASSWORD \
+    -encopt stb-pbkdf2-iterations:12000 -encopt stb-pbkdf2-saltlen:24 \
+    -out key.pem
+```
+
+The same options work with `openssl pkey`. On OpenSSL 3.x, configure them
+through `OSSL_ENCODER_CTX_set_params()`.
+
+`openssl pkcs8 -topk8` cannot produce the Annex E encrypted BIGN scalar:
+its `-v2`, `-v2prf`, `-iter` and `-saltlen` act on the **whole PKCS#8 DER
+key** through OpenSSL's generic PBES2 implementation, not on the raw
+BIGN scalar. Selecting STB algorithm identifiers does not change that
+input format. Use `genpkey` or `pkey` with `-belt-kwp256` instead.
+
+Annex E defaults to 10,000 iterations and a random 16-byte salt.
+The encoder parameters are `stb-pbkdf2-iterations` (unsigned int, 1
+through INT_MAX) and `stb-pbkdf2-saltlen` (size_t). The salt may be empty,
+but STB recommends at least 8 bytes and 10,000 iterations. The resulting
+container must fit the 1 MiB DER limit. The decoder defaults to a
+1,000,000-iteration cap; set `stb-pbkdf2-max-decode-iterations` to override
+it. This cap does not apply to ordinary OpenSSL PBES2.
+
+## BIGN signatures in certificates and requests
+
+OpenSSL 4.1 and later can verify BIGN signatures with fixed HBELT and BASH
+digest OIDs through its standard X.509 and CSR APIs. Earlier OpenSSL releases
+can sign these objects and verify BIGN signatures through EVP with an
+explicit digest. With `bign-with-hspec`, applications must read the digest
+OID from the signature's `AlgorithmIdentifier` and pass the digest to EVP.
+OpenSSL's generic ASN.1 verifier does not pass those parameters to providers.
+
+## Cipher behavior
+
+BELT-ECB and BELT-CBC use PKCS#7 padding by default. Disable padding with
+`EVP_CIPHER_CTX_set_padding(ctx, 0)` for STB ciphertext stealing. With
+nonaligned input, the final nonempty `EVP_CipherUpdate()` must include the
+last complete 16-byte block and the partial block. Use EVP to control
+that boundary; aligned input can be streamed normally.
+With padding enabled, the output is PKCS#7 ciphertext rather than STB CTS.
+
+BELT-CFB, BELT-CTR, BELT-DWP, BELT-CHE, BELT-KWP and BASH-PRG-AE accept
+non-block-aligned data. BELT-KWP requires at least 16 plaintext bytes.
+BELT-BDE requires whole 16-byte blocks; BELT-SDE requires whole sectors of at
+least 32 bytes, also a multiple of 16. `EVP_CIPHER_CTX_get_updated_iv()`
+reports CBC chaining state, while CFB and CTR expose the current byte offset
+through `OSSL_CIPHER_PARAM_NUM`.
+
+## Key transport and random generators
+
+BIGN key transport accepts a 16-byte provider-specific `header` octet-string
+parameter through `EVP_PKEY_CTX_set_params()`. Its default is all zeroes.
+BRNG instances require caller-provided key material; they do not automatically
+collect entropy or independently offer prediction resistance.

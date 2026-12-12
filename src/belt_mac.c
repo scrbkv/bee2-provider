@@ -29,10 +29,6 @@ typedef struct {
     int initialized;
 } bee2_belt_mac_ctx_t;
 
-/* ------------------------------------------------------------------ */
-/*  Lifecycle                                                           */
-/* ------------------------------------------------------------------ */
-
 static void *provider_belt_mac_newctx_with_key_length(void *provctx, size_t key_len) {
     (void)provctx;
     bee2_belt_mac_ctx_t *c = OPENSSL_zalloc(sizeof(*c));
@@ -65,10 +61,6 @@ static void *provider_belt_mac_dupctx(void *vctx) {
     memcpy(dst, src, sizeof(*dst));
     return dst;
 }
-
-/* ------------------------------------------------------------------ */
-/*  MAC operations                                                      */
-/* ------------------------------------------------------------------ */
 
 static int provider_belt_mac_set_ctx_params(void *vctx, const OSSL_PARAM params[]);
 
@@ -127,10 +119,6 @@ static int provider_belt_mac_final(void *vctx, unsigned char *out, size_t *outl,
     return 1;
 }
 
-/* ------------------------------------------------------------------ */
-/*  Algorithm parameters                                                */
-/* ------------------------------------------------------------------ */
-
 static const OSSL_PARAM bee2_bmac_gettable_params[] = {OSSL_PARAM_size_t(OSSL_MAC_PARAM_SIZE, NULL),
                                                        OSSL_PARAM_END};
 
@@ -183,10 +171,6 @@ static int provider_belt_mac_set_ctx_params(void *vctx, const OSSL_PARAM params[
     }
     return 1;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Dispatch table                                                      */
-/* ------------------------------------------------------------------ */
 
 #define BELT_MAC_DISPATCH(NAME, NEWCTX) \
     const OSSL_DISPATCH NAME[] = { \

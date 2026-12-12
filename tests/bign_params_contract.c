@@ -1,6 +1,7 @@
 /* Rejected BIGN parameters must not change the active key or KDF context. */
 #include <openssl/core_names.h>
 #include <openssl/crypto.h>
+#include <openssl/encoder.h>
 #include <openssl/evp.h>
 #include <openssl/provider.h>
 #include <stdio.h>
@@ -237,6 +238,48 @@ end:
     return ok;
 }
 
+static int check_cofactor_export(EVP_PKEY *key, const char *name)
+{
+    char cofactor[] = "cofactor";
+    OSSL_PARAM option[] = {
+        OSSL_PARAM_utf8_string("enc_params", cofactor, sizeof(cofactor)),
+        OSSL_PARAM_END
+    };
+    OSSL_PARAM *exported = NULL;
+    EVP_PKEY_CTX *import = EVP_PKEY_CTX_new_from_name(NULL, name, "provider=bee2");
+    EVP_PKEY *copy = NULL;
+    OSSL_ENCODER_CTX *a = NULL, *b = NULL;
+    unsigned char *original = NULL, *roundtrip = NULL;
+    size_t original_len = 0, roundtrip_len = 0;
+    int ok = 0;
+
+    if (!import || EVP_PKEY_set_params(key, option) <= 0 ||
+        EVP_PKEY_todata(key, EVP_PKEY_PUBLIC_KEY, &exported) <= 0 ||
+        EVP_PKEY_fromdata_init(import) <= 0 ||
+        EVP_PKEY_fromdata(import, &copy, EVP_PKEY_PUBLIC_KEY, exported) <= 0 ||
+        EVP_PKEY_eq(key, copy) != 1)
+        goto end;
+
+    a = OSSL_ENCODER_CTX_new_for_pkey(key, EVP_PKEY_PUBLIC_KEY, "DER",
+                                      "SubjectPublicKeyInfo", "provider=bee2");
+    b = OSSL_ENCODER_CTX_new_for_pkey(copy, EVP_PKEY_PUBLIC_KEY, "DER",
+                                      "SubjectPublicKeyInfo", "provider=bee2");
+    ok = a && b && OSSL_ENCODER_to_data(a, &original, &original_len) &&
+         OSSL_ENCODER_to_data(b, &roundtrip, &roundtrip_len) &&
+         original_len == roundtrip_len && CRYPTO_memcmp(original, roundtrip, original_len) == 0;
+end:
+    if (!ok)
+        fprintf(stderr, "%s: public key export lost explicit cofactor\n", name);
+    OPENSSL_free(original);
+    OPENSSL_free(roundtrip);
+    OSSL_ENCODER_CTX_free(a);
+    OSSL_ENCODER_CTX_free(b);
+    EVP_PKEY_free(copy);
+    EVP_PKEY_CTX_free(import);
+    OSSL_PARAM_free(exported);
+    return ok;
+}
+
 static int check_keygen_from_template(EVP_PKEY *template)
 {
     EVP_PKEY_CTX *gen = EVP_PKEY_CTX_new_from_pkey(
@@ -280,7 +323,7 @@ int main(int argc, char **argv)
             !check_key_params(alice) ||
             !check_exchange_params(alice, bob) ||
             !check_mismatched_pair(alice, bob, names[i]) ||
-            !check_keygen_from_template(alice)) {
+            !check_keygen_from_template(alice) || !check_cofactor_export(alice, names[i])) {
             fprintf(stderr, "BIGN parameter rollback failed for %s\n", names[i]);
             goto end;
         }
