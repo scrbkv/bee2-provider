@@ -13,6 +13,8 @@ Actions checks pass.
    third-party notices match the release candidate.
 4. Build from a clean recursive checkout. Install into a temporary prefix and
    confirm that OpenSSL loads the installed module without build-tree paths.
+   Compilers with `-ffile-prefix-map` also build the module without absolute
+   source paths in OpenSSL error strings.
 5. Set the release version in CMake and prepare GitHub release notes describing
    the included algorithms and relevant compatibility changes.
 6. Create a signed, annotated tag from the approved commit and publish the

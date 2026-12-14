@@ -73,6 +73,19 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(bee2_provider PRIVATE -Wall -Wextra -Werror)
 endif()
 
+include(CheckCCompilerFlag)
+check_c_compiler_flag("-ffile-prefix-map=/old=." BEE2_HAS_FILE_PREFIX_MAP)
+if(BEE2_HAS_FILE_PREFIX_MAP)
+    # OpenSSL errors embed __FILE__; keep source locations without recording
+    # the checkout directory in the distributed module.
+    foreach(target IN ITEMS bee2_provider bee2_static bee2_compat)
+        if(TARGET ${target})
+            target_compile_options(${target} PRIVATE
+                "-ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=.")
+        endif()
+    endforeach()
+endif()
+
 target_link_libraries(bee2_provider PRIVATE
     bee2_static
     $<$<BOOL:${WIN32}>:bee2_compat>
@@ -122,6 +135,14 @@ if(BEE2_PROVIDER_BUILD_TESTS)
     endif()
     enable_testing()
     add_subdirectory(tests)
+    if(BEE2_HAS_FILE_PREFIX_MAP)
+        add_test(NAME bee2_module_no_absolute_source_path
+            COMMAND ${CMAKE_COMMAND}
+                "-DMODULE=$<TARGET_FILE:bee2_provider>"
+                "-DSOURCE_ROOT=${CMAKE_CURRENT_SOURCE_DIR}"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_module_source_path.cmake")
+        set_tests_properties(bee2_module_no_absolute_source_path PROPERTIES LABELS "packaging")
+    endif()
 endif()
 
 # ---- Install -------------------------------------------------------
