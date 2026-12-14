@@ -3,8 +3,50 @@
 
 #include <openssl/core_names.h>
 #include <openssl/crypto.h>
+#include <openssl/kdf.h>
+#include <openssl/provider.h>
+
+int bee2_pbkdf2(OSSL_LIB_CTX *libctx, unsigned char key[32],
+                const unsigned char *password, size_t password_len,
+                const unsigned char *salt, size_t salt_len, size_t iterations)
+{
+    char digest[] = "belt-hash";
+    char properties[] = "provider=bee2";
+    unsigned char empty = 0;
+    uint64_t iter = iterations;
+    int pkcs5 = 1;
+    EVP_KDF *kdf;
+    EVP_KDF_CTX *ctx;
+    int ok;
+
+    /* Short salts and low iteration counts are part of the existing EVP
+     * contract. The STB key encoder applies its own Annex E limits. */
+    const OSSL_PARAM params[] = {
+        OSSL_PARAM_utf8_string(OSSL_KDF_PARAM_DIGEST, digest, 0),
+        OSSL_PARAM_utf8_string(OSSL_KDF_PARAM_PROPERTIES, properties, 0),
+        OSSL_PARAM_octet_string(OSSL_KDF_PARAM_PASSWORD,
+                                password_len ? (void *)password : &empty, password_len),
+        OSSL_PARAM_octet_string(OSSL_KDF_PARAM_SALT,
+                                salt_len ? (void *)salt : &empty, salt_len),
+        OSSL_PARAM_uint64(OSSL_KDF_PARAM_ITER, &iter),
+        OSSL_PARAM_int(OSSL_KDF_PARAM_PKCS5, &pkcs5),
+        OSSL_PARAM_END
+    };
+
+    /* BELT-PBKDF also works in contexts deliberately loading Bee2 alone. */
+    if (!OSSL_PROVIDER_available(libctx, "default"))
+        return beltPBKDF2(key, password, password_len, iterations, salt, salt_len) == ERR_OK;
+
+    kdf = EVP_KDF_fetch(libctx, "PBKDF2", "provider=default");
+    ctx = kdf != NULL ? EVP_KDF_CTX_new(kdf) : NULL;
+    ok = ctx != NULL && EVP_KDF_derive(ctx, key, 32, params) == 1;
+    EVP_KDF_CTX_free(ctx);
+    EVP_KDF_free(kdf);
+    return ok;
+}
 
 typedef struct {
+    OSSL_LIB_CTX *libctx;
     unsigned char *password;
     size_t password_len;
     unsigned char *salt;
@@ -27,8 +69,10 @@ static void belt_pbkdf_clear(bee2_belt_pbkdf_ctx_t *ctx) {
 }
 
 static void *belt_pbkdf_newctx(void *provctx) {
-    (void)provctx;
-    return OPENSSL_zalloc(sizeof(bee2_belt_pbkdf_ctx_t));
+    bee2_belt_pbkdf_ctx_t *ctx = OPENSSL_zalloc(sizeof(*ctx));
+    if (ctx != NULL)
+        ctx->libctx = bee2_provider_libctx(provctx);
+    return ctx;
 }
 
 static void belt_pbkdf_freectx(void *vctx) {
@@ -91,8 +135,8 @@ belt_pbkdf_derive(void *vctx, unsigned char *key, size_t keylen, const OSSL_PARA
     if (key == NULL || keylen != 32 || !belt_pbkdf_set_ctx_params(ctx, params) ||
         !ctx->password_set || !ctx->salt_set || ctx->iter == 0)
         return 0;
-    return beltPBKDF2(key, ctx->password, ctx->password_len,
-                      ctx->iter, ctx->salt, ctx->salt_len) == ERR_OK;
+    return bee2_pbkdf2(ctx->libctx, key, ctx->password, ctx->password_len,
+                       ctx->salt, ctx->salt_len, ctx->iter);
 }
 
 static const OSSL_PARAM *belt_pbkdf_gettable_params(void *provctx) {
