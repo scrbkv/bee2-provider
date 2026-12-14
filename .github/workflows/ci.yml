@@ -82,6 +82,7 @@ jobs:
           OPENSSL_MODULES="$RUNNER_TEMP/stage/lib/ossl-modules" \
             "$OPENSSL_PREFIX/bin/openssl" list -provider bee2_provider -providers
           cpack --config build/CPackConfig.cmake -B build
+          bash scripts/ci-smoke-runtime.sh "$OPENSSL_PREFIX/bin/openssl" build/bee2-provider-*-Runtime.tar.gz
 
       - name: Upload release package and test report
         if: always()

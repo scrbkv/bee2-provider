@@ -121,7 +121,7 @@ def main() -> int:
                 (bee2evp_openssl, bee2evp_backend, bee2evp_name, bee2evp_ct, bee2evp_env),
             ):
                 cmd = [openssl, "enc", *backend, f"-{name}", "-e", "-nosalt",
-                       "-nopad", "-K", key_hex]
+                       "-nopad", "-bufsize", "4096", "-K", key_hex]
                 if iv_hex:
                     cmd += ["-iv", iv_hex]
                 cmd += ["-in", str(source), "-out", str(output)]
@@ -136,7 +136,7 @@ def main() -> int:
             ):
                 output = root / f"{label.split()[0]}.dec"
                 cmd = [openssl, "enc", *backend, f"-{name}", "-d", "-nosalt",
-                       "-nopad", "-K", key_hex]
+                       "-nopad", "-bufsize", "4096", "-K", key_hex]
                 if iv_hex:
                     cmd += ["-iv", iv_hex]
                 cmd += ["-in", str(ciphertext), "-out", str(output)]

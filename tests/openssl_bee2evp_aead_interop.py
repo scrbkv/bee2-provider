@@ -30,6 +30,8 @@ def run(binary: Path, module_dir: str, alg: str, operation: str,
     if (result.returncode == 0) != succeeds:
         raise RuntimeError(f"{alg}/{operation}: unexpected exit status "
                            f"{result.returncode}\n{result.stdout}\n{result.stderr}")
+    if not succeeds and dst.exists():
+        raise AssertionError(f"{alg}/{operation}: output was published after rejection")
     return dst.read_bytes() if succeeds else b""
 
 
@@ -46,14 +48,16 @@ def case(provider: Path, engine: Path, module_dir: str, alg: str,
     legacy = run(engine, "-", alg, "enc", key, iv, aad, data, directory)
     modern = run(provider, module_dir, alg, "enc", key, iv, aad, data, directory)
     if modern != legacy:
-        raise AssertionError(f"{alg}/{length}/{profile}: ciphertext or tag differs: "
-                             f"legacy={legacy.hex()} provider={modern.hex()}")
-    for binary, backend in ((provider, module_dir), (engine, "-")):
-        recovered = run(binary, backend, alg, "dec", key, iv, aad, legacy, directory)
+        offset = next((i for i, pair in enumerate(zip(legacy, modern))
+                       if pair[0] != pair[1]), min(len(legacy), len(modern)))
+        raise AssertionError(f"{alg}/{length}/{profile}: ciphertext or tag differs "
+                             f"at offset {offset}, lengths {len(legacy)}/{len(modern)}")
+    for binary, backend, wire in ((provider, module_dir, legacy), (engine, "-", modern)):
+        recovered = run(binary, backend, alg, "dec", key, iv, aad, wire, directory)
         if recovered != data:
             raise AssertionError(f"{alg}/{binary.name}: cross-decryption mismatch")
         if check_integrity:
-            tampered = bytearray(legacy)
+            tampered = bytearray(wire)
             tampered[-1] ^= 1
             run(binary, backend, alg, "dec", key, iv, aad,
                 bytes(tampered), directory, succeeds=False)
@@ -61,7 +65,7 @@ def case(provider: Path, engine: Path, module_dir: str, alg: str,
                 changed = bytearray(aad)
                 changed[0] ^= 0x80
                 run(binary, backend, alg, "dec", key, iv, bytes(changed),
-                    legacy, directory, succeeds=False)
+                    wire, directory, succeeds=False)
 
 
 def main() -> None:
@@ -107,6 +111,10 @@ def main() -> None:
                     except Exception as exc:
                         raise RuntimeError(f"{algorithm}: length={length}, profile={profile}") from exc
                     total += 1
+            if algorithm in ("belt-dwp256", "belt-che256", "bash-prg-ae2561"):
+                case(args.provider_tool, args.engine_tool, args.provider_path,
+                     algorithm, 1024 * 1024 - 49, 2, directory, check_integrity=True)
+                total += 1
     print(f"[OK] {total} legacy engine AEAD/KWP interoperability cases")
 
 

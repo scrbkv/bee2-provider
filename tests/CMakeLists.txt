@@ -463,6 +463,12 @@ if(BEE2_PROVIDER_ENABLE_INTEROP)
             add_test(NAME ${test_name}
                 COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/openssl_bee2evp_matrix.py "${spec}")
             set_tests_properties(${test_name} PROPERTIES LABELS "interop;bee2evp;matrix")
+            if(bits EQUAL 256)
+                add_test(NAME ${test_name}_file
+                    COMMAND ${Python3_EXECUTABLE}
+                        ${CMAKE_SOURCE_DIR}/tests/openssl_bee2evp_matrix.py "${spec}" --file)
+                set_tests_properties(${test_name}_file PROPERTIES LABELS "interop;bee2evp;file")
+            endif()
         endforeach()
     endforeach()
     foreach(name IN ITEMS belt-hash bash256 bash384 bash512)
@@ -707,3 +713,10 @@ if(BEE2_PROVIDER_BUILD_FUZZERS)
         ENVIRONMENT "BEE2_FUZZ_MODULES=$<TARGET_FILE_DIR:bee2_provider>"
         LABELS "fuzz;asn1;smoke" TIMEOUT 45)
 endif()
+add_test(NAME bee2_bign_previous_pkcs8
+    COMMAND ${CMAKE_COMMAND}
+        "-DOPENSSL_EXECUTABLE=${BEE2_OPENSSL_EXECUTABLE}"
+        "-DPROVIDER_PATH=$<TARGET_FILE_DIR:bee2_provider>"
+        "-DWORK_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/previous-pkcs8"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/bign_previous_pkcs8.cmake")
+set_tests_properties(bee2_bign_previous_pkcs8 PROPERTIES LABELS "cli;bign;compatibility")

@@ -37,10 +37,25 @@ cmake -S . -B build-interop -DBEE2_PROVIDER_BUILD_TESTS=ON \
     -DBEE2_INTEROP_PROVIDER_OPENSSL=/opt/openssl/bin/openssl \
     -DBEE2_INTEROP_BEE2EVP_OPENSSL=/opt/bee2evp/bin/openssl \
     -DBEE2_INTEROP_BEE2EVP_LD_LIBRARY_PATH=/opt/bee2evp/lib \
-    -DBEE2_INTEROP_BEE2EVP_OPENSSL_CONF=/opt/bee2evp/openssl.cnf
+    -DBEE2_INTEROP_BEE2EVP_OPENSSL_CONF=/opt/bee2evp/openssl.cnf \
+    -DBEE2_INTEROP_LEGACY_TOOL=/opt/bee2evp/bin/bee2evp-cipher-tool
 cmake --build build-interop --parallel
 ctest --test-dir build-interop -L interop --output-on-failure
 ```
+
+Build the legacy helper from `tests/interop_cipher_tool.c` using the pinned
+OpenSSL 1.1.1 headers and libcrypto, as in the CI job. The engine is not
+loaded into the modern OpenSSL process.
+
+The interop suite exchanges AES-PBES2 encrypted BIGN keys and verifies
+signatures in both directions. The BELT-256 modes also cross-decrypt
+file-sized inputs using 4 KiB CLI buffers. Provider Annex E and the
+legacy engine's `-belt-kwp256` file format are not interchangeable; see
+[Usage](USAGE.md). The separate historical-key test checks the provider's
+own upgrade path against frozen PEM/DER fixture bytes and historical SPKIs.
+
+Runtime packaging CI extracts the produced TGZ and checks config-only module
+loading, a PBKDF vector and signing with a password-encrypted BIGN key.
 
 The matrix covers supported BELT modes, AEAD, KWP, digests, MACs and BIGN
 keys/signatures/certificates. Fixed, boundary and deterministic pseudorandom

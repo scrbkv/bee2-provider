@@ -192,22 +192,35 @@ def main() -> int:
                                  "-prverify", str(key), "-signature",
                                  str(signature), str(sample)], verify_env)
 
-        message = root / "message.bin"
-        message.write_bytes(bytes(range(64)))
-        for (label, signer, signer_backend, signer_env, key, verifier,
-             verifier_backend, verifier_env) in (
-                ("provider-to-bee2evp", provider_openssl, provider_backend, None,
-                 provider_key, bee2evp_openssl, bee2evp_backend, bee2evp_env),
-                ("bee2evp-to-provider", bee2evp_openssl, bee2evp_backend, bee2evp_env,
-                 bee2evp_key, provider_openssl, provider_backend, None),
-            ):
-            signature = root / f"{label}.sig"
-            run_checked([signer, "dgst", *signer_backend, f"-{digest}",
-                         "-sign", str(key), "-out", str(signature), str(message)],
-                        signer_env)
-            run_checked([verifier, "dgst", *verifier_backend, f"-{digest}",
-                         "-prverify", str(key), "-signature", str(signature),
-                         str(message)], verifier_env)
+        # Migrate an encrypted PKCS#8 between toolchains. Use a standard
+        # PBES2 cipher here: the provider's BELT-KWP profile wraps a raw
+        # scalar, rather than a whole PKCS#8 PrivateKeyInfo.
+        password = "pass:bee2-interop-fixture-only"
+        toolchains = (
+            ("provider", provider_openssl, provider_backend, None, provider_key),
+            ("bee2evp", bee2evp_openssl, bee2evp_backend, bee2evp_env, bee2evp_key),
+        )
+        for (src_name, src, src_opts, src_env, key), (dst_name, dst, dst_opts, dst_env, _) in (
+            toolchains, tuple(reversed(toolchains))
+        ):
+            locked = root / f"{src_name}-encrypted.pem"
+            run_checked([src, "pkey", *src_opts, "-in", str(key), "-aes-256-cbc",
+                         "-passout", password, "-out", str(locked)], src_env)
+            if not locked.read_bytes().startswith(b"-----BEGIN ENCRYPTED PRIVATE KEY-----"):
+                raise RuntimeError(f"{src_name} did not emit encrypted PKCS#8")
+            wrong = subprocess.run(
+                [dst, "pkey", *dst_opts, "-in", str(locked), "-pubout",
+                 "-passin", "pass:wrong-fixture-password"],
+                capture_output=True, env=dst_env)
+            if not wrong.returncode:
+                raise RuntimeError(f"{dst_name} accepted the wrong PKCS#8 password")
+            sig = root / f"{dst_name}-from-{src_name}-locked.sig"
+            run_checked([dst, "dgst", *dst_opts, f"-{digest}", "-sign", str(locked),
+                         "-passin", password, "-out", str(sig), str(sample)], dst_env)
+            original_pub = root / f"{key.stem}-{src_name}.pub"
+            run_checked([src, "dgst", *src_opts, f"-{digest}", "-verify",
+                         str(original_pub), "-signature", str(sig), str(sample)], src_env)
+            print(f"[OK] {src_name} → {dst_name}: AES-PBES2 PKCS#8, wrong password, sign/verify")
     return 0
 
 
