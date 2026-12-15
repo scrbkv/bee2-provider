@@ -263,12 +263,20 @@ static int bash_prgae_cipher(void *vctx,
                              const unsigned char *in,
                              size_t inl) {
     size_t upd = 0, fin = 0;
-    if (outl == NULL || (inl != 0 && out == NULL) ||
+
+    if (outl == NULL)
+        return 0;
+    *outl = 0;
+    if ((inl != 0 && out == NULL) ||
         !bash_prgae_update(vctx, out, &upd, outsize, in, inl))
         return 0;
     if (!bash_prgae_final(vctx, out != NULL ? out + upd : NULL,
-                          &fin, outsize - upd))
+                          &fin, outsize - upd)) {
+        /* Do not leave unauthenticated output from a one-shot operation. */
+        if (upd != 0)
+            OPENSSL_cleanse(out, upd);
         return 0;
+    }
     *outl = upd + fin;
     return 1;
 }

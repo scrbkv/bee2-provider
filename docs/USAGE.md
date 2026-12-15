@@ -101,6 +101,12 @@ least 32 bytes, also a multiple of 16. `EVP_CIPHER_CTX_get_updated_iv()`
 reports CBC chaining state, while CFB and CTR expose the current byte offset
 through `OSSL_CIPHER_PARAM_NUM`.
 
+For one-shot BELT-DWP, BELT-CHE and BASH-PRG-AE calls, the provider
+clears any bytes written by the call if authentication fails, including
+when input and output share the same buffer. On the streaming EVP path,
+decryption Update can return unauthenticated plaintext. Do not use or
+publish that plaintext until Final has succeeded; discard it on failure.
+
 ## Key transport and random generators
 
 BIGN key transport accepts a 16-byte provider-specific `header` octet-string
