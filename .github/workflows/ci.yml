@@ -141,9 +141,11 @@ jobs:
         run: |
           # External OpenSSL CLI tests load the ASan provider into a
           # non-instrumented openssl binary. Test them in the normal matrix.
+          # ASan metadata can retain source paths. Check the shipping module
+          # in the regular build matrix rather than the instrumented binary.
           ctest --test-dir build-sanitize --output-on-failure --timeout 180 \
             -E '^bee2_(bign_options|bign_asn1_negative|bign_codec_roundtrip)$' \
-            -LE '^cli$' --output-junit sanitizer-tests.xml
+            -LE '^(cli|packaging)$' --output-junit sanitizer-tests.xml
 
       - name: Upload sanitizer test report
         if: always()
@@ -303,7 +305,10 @@ jobs:
           cmake --build build-coverage --parallel 4
 
       - name: Run all provider tests under coverage
-        run: ctest --test-dir build-coverage --output-on-failure --timeout 180 --output-junit coverage-tests.xml
+        run: |
+          # gcov embeds paths to its runtime .gcda output.
+          ctest --test-dir build-coverage --output-on-failure --timeout 180 \
+            -LE '^packaging$' --output-junit coverage-tests.xml
 
       - name: Publish unfiltered line, branch and function coverage
         shell: bash
