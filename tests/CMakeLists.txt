@@ -434,7 +434,7 @@ if(BEE2_PROVIDER_ENABLE_INTEROP)
         message(FATAL_ERROR "BEE2_INTEROP_LEGACY_TOOL is required when enabling interop")
     endif()
     add_test(NAME bee2_interop_cipher_status
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/interop_cipher_status.py)
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/interop_cipher_status.py)
     set_tests_properties(bee2_interop_cipher_status PROPERTIES LABELS "interop;cipher")
     add_executable(bee2_interop_cipher_tool interop_cipher_tool.c)
     target_link_libraries(bee2_interop_cipher_tool PRIVATE OpenSSL::Crypto)
@@ -518,6 +518,7 @@ add_executable(bee2_bign_stb_pbes2_contract
     ${CMAKE_SOURCE_DIR}/src/bign_stb_pbes2.c
     ${CMAKE_SOURCE_DIR}/src/bign_common.c
     ${CMAKE_SOURCE_DIR}/src/provider_util.c)
+target_compile_definitions(bee2_bign_stb_pbes2_contract PRIVATE BEE2_TEST_PBES2_INTERNALS)
 target_include_directories(bee2_bign_stb_pbes2_contract PRIVATE
     ${CMAKE_SOURCE_DIR}/src)
 target_include_directories(bee2_bign_stb_pbes2_contract SYSTEM PRIVATE

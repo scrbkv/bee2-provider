@@ -161,6 +161,7 @@ static PBE2PARAM *parse_stb_pbes2(const X509_SIG *encrypted, int *recognised)
     return pbe;
 }
 
+#ifdef BEE2_TEST_PBES2_INTERNALS
 int bee2_stb_pbes2_is_stb(const X509_SIG *encrypted)
 {
     int recognised;
@@ -169,6 +170,7 @@ int bee2_stb_pbes2_is_stb(const X509_SIG *encrypted)
     PBE2PARAM_free(pbe);
     return recognised;
 }
+#endif
 
 static PKCS8_PRIV_KEY_INFO *unprotect(const X509_SIG *encrypted, const PBE2PARAM *pbe,
                                      const unsigned char *password, size_t password_len,
@@ -218,6 +220,7 @@ end:
     return p8;
 }
 
+#ifdef BEE2_TEST_PBES2_INTERNALS
 PKCS8_PRIV_KEY_INFO *bee2_stb_pbes2_decrypt(const X509_SIG *encrypted,
                                             const unsigned char *password,
                                             size_t password_len, unsigned int max_iterations,
@@ -233,7 +236,7 @@ PKCS8_PRIV_KEY_INFO *bee2_stb_pbes2_decrypt(const X509_SIG *encrypted,
     PBE2PARAM_free(pbe);
     return p8;
 }
-
+#endif
 
 PKCS8_PRIV_KEY_INFO *bee2_bign_stb_pbes2_decode(const bee2_bign_decoder_ctx_t *ctx,
                             const unsigned char *der, size_t length,
