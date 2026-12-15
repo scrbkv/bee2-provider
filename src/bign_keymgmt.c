@@ -713,11 +713,11 @@ static const char *bign_query_operation_name(int operation_id) {
         {OSSL_FUNC_KEYMGMT_LOAD, (void (*)(void))bign_load}, \
         {OSSL_FUNC_KEYMGMT_IMPORT, (void (*)(void))bee2_bign_import_params}, \
         {OSSL_FUNC_KEYMGMT_IMPORT_TYPES, (void (*)(void))bign_import_types}, \
-        BEE2_BIGN_KEYMGMT_IMPORT_TYPES_EX_DISPATCH{OSSL_FUNC_KEYMGMT_EXPORT, \
-                                                   (void (*)(void))bee2_bign_export_params}, \
+        BEE2_BIGN_KEYMGMT_IMPORT_TYPES_EX_DISPATCH \
+        {OSSL_FUNC_KEYMGMT_EXPORT, (void (*)(void))bee2_bign_export_params}, \
         {OSSL_FUNC_KEYMGMT_EXPORT_TYPES, (void (*)(void))bign_export_types}, \
-        BEE2_BIGN_KEYMGMT_EXPORT_TYPES_EX_DISPATCH{OSSL_FUNC_KEYMGMT_DUP, \
-                                                   (void (*)(void))bign_dup}, \
+        BEE2_BIGN_KEYMGMT_EXPORT_TYPES_EX_DISPATCH \
+        {OSSL_FUNC_KEYMGMT_DUP, (void (*)(void))bign_dup}, \
         {OSSL_FUNC_KEYMGMT_GEN_INIT, (void (*)(void))GEN_INIT_FN}, \
         {OSSL_FUNC_KEYMGMT_GEN_SET_TEMPLATE, (void (*)(void))bign_gen_set_template}, \
         {OSSL_FUNC_KEYMGMT_GEN_SET_PARAMS, (void (*)(void))bign_gen_set_params}, \
@@ -744,9 +744,10 @@ const OSSL_DISPATCH bee2_bign_keymgmt_functions[] = {
     {OSSL_FUNC_KEYMGMT_LOAD, (void (*)(void))bign_load},
     {OSSL_FUNC_KEYMGMT_IMPORT, (void (*)(void))bee2_bign_import_params},
     {OSSL_FUNC_KEYMGMT_IMPORT_TYPES, (void (*)(void))bign_import_types},
-    BEE2_BIGN_KEYMGMT_IMPORT_TYPES_EX_DISPATCH{OSSL_FUNC_KEYMGMT_EXPORT,
-                                               (void (*)(void))bee2_bign_export_params},
+    BEE2_BIGN_KEYMGMT_IMPORT_TYPES_EX_DISPATCH
+    {OSSL_FUNC_KEYMGMT_EXPORT, (void (*)(void))bee2_bign_export_params},
     {OSSL_FUNC_KEYMGMT_EXPORT_TYPES, (void (*)(void))bign_export_types},
-    BEE2_BIGN_KEYMGMT_EXPORT_TYPES_EX_DISPATCH{OSSL_FUNC_KEYMGMT_DUP, (void (*)(void))bign_dup},
+    BEE2_BIGN_KEYMGMT_EXPORT_TYPES_EX_DISPATCH
+    {OSSL_FUNC_KEYMGMT_DUP, (void (*)(void))bign_dup},
     {OSSL_FUNC_KEYMGMT_QUERY_OPERATION_NAME, (void (*)(void))bign_query_operation_name},
     {0, NULL}};

@@ -123,21 +123,28 @@ static const char *bign_sig_hash_oid(const bee2_bign_sig_ctx_t *ctx) {
     return bign_sig_mdname_to_hash_oid(name);
 }
 
+typedef enum {
+    BIGN_SIG_GENERIC,
+    BIGN_SIG_256_HBELT,
+    BIGN_SIG_384_BASH384,
+    BIGN_SIG_512_BASH512
+} bee2_bign_sig_path_t;
+
 /* The public fixed-curve APIs cache their curve and precomputation.
  * Their signature functions hardcode the hash OID; use the generic API
  * whenever that OID does not match the selected digest. */
-static int bign_sig_fixed_curve(const bee2_bign_sig_ctx_t *ctx,
-                                const char *hash_oid) {
+static bee2_bign_sig_path_t bign_sig_fixed_curve(const bee2_bign_sig_ctx_t *ctx,
+                                                 const char *hash_oid) {
     if (ctx->variant == bee2_bign_variant_256() &&
         strcmp(hash_oid, BEE2_OID_BELT_HASH) == 0)
-        return 1;
+        return BIGN_SIG_256_HBELT;
     if (ctx->variant == bee2_bign_variant_384() &&
         strcmp(hash_oid, BEE2_OID_BASH384) == 0)
-        return 2;
+        return BIGN_SIG_384_BASH384;
     if (ctx->variant == bee2_bign_variant_512() &&
         strcmp(hash_oid, BEE2_OID_BASH512) == 0)
-        return 3;
-    return 0;
+        return BIGN_SIG_512_BASH512;
+    return BIGN_SIG_GENERIC;
 }
 
 static const char *bign_sig_md_to_oid(const bee2_bign_sig_ctx_t *ctx) {
@@ -305,17 +312,17 @@ static int bign_sig_sign_hash(const bee2_bign_sig_ctx_t *ctx,
     rng.strength = ctx->variant->security_bits;
     OPENSSL_cleanse(&curve, sizeof(curve));
     switch (bign_sig_fixed_curve(ctx, hash_oid)) {
-    case 1:
+    case BIGN_SIG_256_HBELT:
         code = ctx->deterministic ?
             bign128Sign2(sig, hash, ctx->key->priv, NULL, 0) :
             bign128Sign(sig, hash, ctx->key->priv, bee2_bign_openssl_rng, &rng);
         break;
-    case 2:
+    case BIGN_SIG_384_BASH384:
         code = ctx->deterministic ?
             bign192Sign2(sig, hash, ctx->key->priv, NULL, 0) :
             bign192Sign(sig, hash, ctx->key->priv, bee2_bign_openssl_rng, &rng);
         break;
-    case 3:
+    case BIGN_SIG_512_BASH512:
         code = ctx->deterministic ?
             bign256Sign2(sig, hash, ctx->key->priv, NULL, 0) :
             bign256Sign(sig, hash, ctx->key->priv, bee2_bign_openssl_rng, &rng);
@@ -365,13 +372,13 @@ static int bign_sig_verify_hash(const bee2_bign_sig_ctx_t *ctx,
 
     OPENSSL_cleanse(&curve, sizeof(curve));
     switch (bign_sig_fixed_curve(ctx, hash_oid)) {
-    case 1:
+    case BIGN_SIG_256_HBELT:
         code = bign128Verify(hash, sig, ctx->key->pub);
         break;
-    case 2:
+    case BIGN_SIG_384_BASH384:
         code = bign192Verify(hash, sig, ctx->key->pub);
         break;
-    case 3:
+    case BIGN_SIG_512_BASH512:
         code = bign256Verify(hash, sig, ctx->key->pub);
         break;
     default:
