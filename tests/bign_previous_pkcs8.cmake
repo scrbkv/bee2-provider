@@ -55,3 +55,28 @@ foreach(bits IN ITEMS 256 384 512)
         endforeach()
     endforeach()
 endforeach()
+
+# Published Annex E.5 protected scalar, compared with the Annex G.1 Q.
+set(e5_pem "${fixture}/annex-e5.pem")
+set(e5_der "${WORK_DIRECTORY}/annex-e5.der")
+openssl_ok(asn1parse -inform PEM -in "${e5_pem}" -noout -out "${e5_der}")
+file(STRINGS "${fixture}/annex-e5.spki.pem" expected_lines)
+foreach(format IN ITEMS PEM DER)
+    string(TOLOWER "${format}" suffix)
+    set(actual "${WORK_DIRECTORY}/annex-e5.${suffix}.spki.pem")
+    openssl_ok(pkey ${provider} -inform "${format}" -in "${e5_${suffix}}"
+               -passin pass:B194BAC80A08F53B -pubout -out "${actual}")
+    file(STRINGS "${actual}" actual_lines)
+    if(NOT expected_lines STREQUAL actual_lines)
+        message(FATAL_ERROR "Annex E.5 ${format}: public key differs from Annex G.1")
+    endif()
+endforeach()
+
+# Keep the envelope, parameters and password intact; change only ciphertext.
+execute_process(COMMAND "${CMAKE_COMMAND}" -E env "OPENSSL_CONF=${null_conf}"
+    "${OPENSSL_EXECUTABLE}" pkey ${provider} -in "${fixture}/annex-e5.changed.pem"
+    -passin pass:B194BAC80A08F53B -pubout
+    RESULT_VARIABLE rejected OUTPUT_QUIET ERROR_QUIET)
+if(NOT rejected MATCHES "^[1-9][0-9]*$")
+    message(FATAL_ERROR "Annex E.5 changed ciphertext did not fail normally")
+endif()

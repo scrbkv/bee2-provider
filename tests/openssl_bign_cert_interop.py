@@ -55,6 +55,73 @@ def engine_env(ld_path: str, config: str) -> dict[str, str]:
     return env
 
 
+def check_mixed_chain(root: Path, toolchains, leaf_csr: Path, digest: str, days: int) -> None:
+    config = root / "chain.cnf"
+    config.write_text("""[req]
+distinguished_name = dn
+[dn]
+commonName = Common Name
+[root_ca]
+basicConstraints = critical,CA:TRUE,pathlen:1
+keyUsage = critical,keyCertSign,cRLSign
+subjectKeyIdentifier = hash
+[issuing_ca]
+basicConstraints = critical,CA:TRUE,pathlen:0
+keyUsage = critical,keyCertSign,cRLSign
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid:always
+[leaf]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature
+extendedKeyUsage = serverAuth
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid:always
+subjectAltName = DNS:bee2.example.invalid
+""", encoding="ascii")
+
+    def call(tool, command, *args):
+        _, cli, opts, env, _ = tool
+        return run_checked([cli, command, *opts, *map(str, args)], env)
+
+    anchors = {}
+    csrs = {}
+    for tool in toolchains:
+        label, _, _, _, key = tool
+        anchor = root / f"chain-{label}-root.pem"
+        csr = root / f"chain-{label}-issuing.csr"
+        call(tool, "req", "-new", "-x509", f"-{digest}", "-days", days,
+             "-set_serial", 1, "-config", config, "-extensions", "root_ca",
+             "-key", key, "-subj", f"/CN=Chain {label} root", "-out", anchor)
+        call(tool, "req", "-new", f"-{digest}", "-config", config, "-key", key,
+             "-subj", f"/CN=Chain {label} issuer", "-out", csr)
+        anchors[label], csrs[label] = anchor, csr
+
+    for signer, issuer in (toolchains, tuple(reversed(toolchains))):
+        signer_label, _, _, _, signer_key = signer
+        issuer_label, _, _, _, issuer_key = issuer
+        anchor = anchors[signer_label]
+        intermediate = root / f"chain-{signer_label}-intermediate.pem"
+        leaf = root / f"chain-{signer_label}-leaf.pem"
+        call(signer, "x509", "-req", f"-{digest}", "-days", days, "-set_serial", 2,
+             "-in", csrs[issuer_label], "-CA", anchor, "-CAkey", signer_key,
+             "-extfile", config, "-extensions", "issuing_ca", "-out", intermediate)
+        call(issuer, "x509", "-req", f"-{digest}", "-days", days, "-set_serial", 3,
+             "-in", leaf_csr, "-CA", intermediate, "-CAkey", issuer_key,
+             "-extfile", config, "-extensions", "leaf", "-out", leaf)
+        for label, cli, opts, env, _ in toolchains:
+            verify = [cli, "verify", *opts, "-x509_strict", "-check_ss_sig",
+                      "-purpose", "sslserver", "-verify_hostname", "bee2.example.invalid"]
+            run_checked([*verify, "-trusted", str(anchor),
+                         "-untrusted", str(intermediate), str(leaf)], env)
+            wrong = subprocess.run(
+                [*verify, "-trusted", str(anchors[issuer_label]),
+                 "-untrusted", str(intermediate), str(leaf)], capture_output=True, env=env)
+            if wrong.returncode <= 0 or b"error 20 at" not in wrong.stderr:
+                raise RuntimeError(f"{label}: expected unfamiliar root to fail chain building; "
+                                   f"got {wrong.returncode}: {wrong.stderr!r}")
+            print(f"[OK] {label}: {signer_label} root → {issuer_label} issuer → leaf; wrong root rejected")
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print("usage: openssl_bign_cert_interop.py '<spec>'", file=sys.stderr)
@@ -200,6 +267,16 @@ def main() -> int:
             ("provider", provider_openssl, provider_backend, None, provider_key),
             ("bee2evp", bee2evp_openssl, bee2evp_backend, bee2evp_env, bee2evp_key),
         )
+        # Always use a distinct leaf key, even when the provider also owns the root.
+        leaf_key = root / "chain-leaf.key"
+        leaf_csr = root / "chain-leaf.csr"
+        run_checked([provider_openssl, "genpkey", *provider_backend,
+                     "-algorithm", provider_alg, "-out", str(leaf_key)])
+        run_checked([provider_openssl, "req", *provider_backend, f"-{digest}", "-new",
+                     "-key", str(leaf_key), "-subj", "/CN=bee2.example.invalid",
+                     "-out", str(leaf_csr)])
+        check_mixed_chain(root, toolchains, leaf_csr, digest, days)
+
         for (src_name, src, src_opts, src_env, key), (dst_name, dst, dst_opts, dst_env, _) in (
             toolchains, tuple(reversed(toolchains))
         ):

@@ -20,3 +20,16 @@ BELT-KWP selects STB Annex E; AES-256-CBC selects standard PBES2.
 DER input in the test is the identical encrypted payload removed from the
 original PEM envelope, not a key re-encoded by a newer provider.
 Do not regenerate these fixtures while changing the implementation.
+
+## Published Annex E.5 example
+
+`annex-e5.pem` is a DER EncryptedPrivateKeyInfo in a PEM envelope, assembled
+without the provider from the corrected E.5 salt, password, iteration count
+and protected scalar in [the published BIGN specification][e5]. The golden
+`annex-e5.spki.pem` embeds the public point Q published in the corresponding
+[Annex G.1 table][g1], not one produced by the module under test. The changed
+file flips only the last bit of the last ciphertext octet. The test password
+is the published ASCII string `B194BAC80A08F53B`; this key is not secret.
+
+[e5]: https://github.com/bcrypto/bign/blob/fb27a988de2c00561cd2488d7f9f12f683ff0e99/spec/96Password.tex#L203-L234
+[g1]: https://github.com/bcrypto/bign/blob/fb27a988de2c00561cd2488d7f9f12f683ff0e99/spec/94Test.tex#L9-L25

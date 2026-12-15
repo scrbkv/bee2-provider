@@ -52,7 +52,10 @@ signatures in both directions. The BELT-256 modes also cross-decrypt
 file-sized inputs using 4 KiB CLI buffers. Provider Annex E and the
 legacy engine's `-belt-kwp256` file format are not interchangeable; see
 [Usage](USAGE.md). The separate historical-key test checks the provider's
-own upgrade path against frozen PEM/DER fixture bytes and historical SPKIs.
+own upgrade path against frozen PEM/DER fixture bytes and historical SPKIs. It
+also loads the published Annex E.5 ciphertext as an independent PKCS#8 fixture
+and compares its public key against Annex G.1. The certificate matrix checks
+mixed engine/provider trust chains against the intended and an unrelated root.
 
 Runtime packaging CI extracts the produced TGZ and checks config-only module
 loading, a PBKDF vector and signing with a password-encrypted BIGN key.
