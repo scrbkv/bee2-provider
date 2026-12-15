@@ -17,6 +17,13 @@ private scalar with a zero header. The decoder recovers the named curve
 from the scalar length; explicit-parameter encoding is not preserved.
 Selecting a supported conventional CBC cipher (for example
 `AES-256-CBC`) instead uses OpenSSL's ordinary PBES2 over PKCS#8.
+
+For migration to or from the bee2evp engine on OpenSSL 1.1.1, use ordinary
+AES-256-CBC PBES2. The pinned engine's legacy CLI protects the whole PKCS#8
+object when passed `-belt-kwp256`; this provider's identically named option
+wraps the private scalar per Annex E. Those two encrypted containers are
+not interchangeable. Re-encrypt with AES-256-CBC in the toolchain that can
+open the existing key before moving it to the other toolchain.
 When the OpenSSL default provider is loaded, BELT-PBKDF and STB PBES2
 use OpenSSL PBKDF2 with Bee2's belt-hash. Without the default provider
 they use Bee2's PBKDF2 and produce the same derived key.

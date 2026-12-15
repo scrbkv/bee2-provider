@@ -30,15 +30,20 @@ def pattern_bytes(size: int, start: int, pattern: str) -> bytes:
 
 
 def main() -> int:
-    if len(sys.argv) != 2:
-        print("usage: openssl_bee2evp_matrix.py '<14-field-spec>'", file=sys.stderr)
+    if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] != "--file"):
+        print("usage: openssl_bee2evp_matrix.py '<14-field-spec>' [--file]", file=sys.stderr)
         return 2
     spec = sys.argv[1].split("|")
     if len(spec) != interop.SPEC_FIELDS:
         raise ValueError("invalid interoperability specification")
 
     mode, name = spec[0], spec[7]
-    if mode == "cipher" and (name.startswith("belt-ecb") or name.startswith("belt-cbc")):
+    file_case = len(sys.argv) == 3
+    if file_case:
+        if mode != "cipher":
+            raise ValueError("the file profile requires a cipher")
+        lengths = (1024 * 1024 + (16 if name.startswith(("belt-ecb", "belt-cbc")) else 13),)
+    elif mode == "cipher" and (name.startswith("belt-ecb") or name.startswith("belt-cbc")):
         lengths = (16, 32, 48, 64, 256, 1024)
     elif mode == "cipher":
         lengths = (1, 15, 16, 17, 31, 32, 33, 63, 64, 65, 257, 1024)
@@ -48,8 +53,9 @@ def main() -> int:
 
     original_argv = interop.sys.argv
     original_fixed_bytes = interop.fixed_bytes
+    profiles = ("random",) if file_case else ("zero", "ones", "walking", "counter", "random")
     try:
-        for profile in ("zero", "ones", "walking", "counter", "random"):
+        for profile in profiles:
             interop.fixed_bytes = (
                 lambda size, start, p=profile: pattern_bytes(size, start, p)
             )
@@ -64,7 +70,7 @@ def main() -> int:
                     raise RuntimeError(
                         f"{mode}/{name}: profile={profile}, length={length}"
                     ) from exc
-        print(f"[OK] {mode}/{name}: {5 * len(lengths)} interop cases")
+        print(f"[OK] {mode}/{name}: {len(profiles) * len(lengths)} interop cases")
         return 0
     finally:
         interop.sys.argv = original_argv

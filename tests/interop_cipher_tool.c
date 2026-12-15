@@ -144,8 +144,27 @@ int main(int argc, char **argv)
             goto done;
     }
 #endif
-    if (!EVP_CipherUpdate(ctx, output, &len, input, (int)ctlen)) goto done;
-    if (len < 0 || (size_t)len > LIMIT + 64) goto done;
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+    if (is_aead && ctlen > 4096) {
+        size_t offset = 0;
+        len = 0;
+        while (offset < ctlen) {
+            int produced = 0;
+            size_t chunk = ctlen - offset;
+            if (chunk > 4096)
+                chunk = 4096;
+            if (!EVP_CipherUpdate(ctx, output + len, &produced, input + offset, (int)chunk) ||
+                produced < 0 || (size_t)len + (size_t)produced > LIMIT + 64)
+                goto done;
+            len += produced;
+            offset += chunk;
+        }
+    } else
+#endif
+    {
+        if (!EVP_CipherUpdate(ctx, output, &len, input, (int)ctlen)) goto done;
+        if (len < 0 || (size_t)len > LIMIT + 64) goto done;
+    }
     if (!EVP_CipherFinal_ex(ctx, output + len, &last)) goto done;
     if (last < 0 || (size_t)(len + last) > LIMIT + 64) goto done;
     ctlen = (size_t)(len + last);

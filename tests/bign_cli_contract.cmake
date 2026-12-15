@@ -143,6 +143,56 @@ elseif(CASE STREQUAL "signatures")
             -key "${prefix}.key" -out "${prefix}.crt")
         openssl_ok(verify ${prov} -check_ss_sig -CAfile "${prefix}.crt" "${prefix}.crt")
     endforeach()
+    # Exercise issuance and trust, not just self-signature verification.
+    set(pki "${WORK_DIRECTORY}/pki")
+    file(MAKE_DIRECTORY "${pki}")
+    file(WRITE "${pki}/extensions.cnf" [=[
+[req]
+distinguished_name = req_dn
+[req_dn]
+commonName = Common Name
+[root_ca]
+basicConstraints = critical,CA:TRUE,pathlen:1
+keyUsage = critical,keyCertSign,cRLSign
+subjectKeyIdentifier = hash
+[issuing_ca]
+basicConstraints = critical,CA:TRUE,pathlen:0
+keyUsage = critical,keyCertSign,cRLSign
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid:always
+[server_leaf]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature
+extendedKeyUsage = serverAuth
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid:always
+subjectAltName = DNS:bee2.example.invalid
+]=])
+    foreach(role IN ITEMS root wrong-root issuing leaf)
+        openssl_ok(genpkey ${prov} -algorithm bign-256 -out "${pki}/${role}.key")
+    endforeach()
+    foreach(role IN ITEMS root wrong-root)
+        openssl_ok(req ${prov} -new -x509 -belt-hash -days 2 -set_serial 1
+            -config "${pki}/extensions.cnf" -extensions root_ca
+            -subj "/CN=Bee2 test ${role}" -key "${pki}/${role}.key" -out "${pki}/${role}.crt")
+    endforeach()
+    openssl_ok(req ${prov} -new -belt-hash -subj "/CN=Bee2 test issuing CA"
+        -key "${pki}/issuing.key" -out "${pki}/issuing.csr")
+    openssl_ok(x509 ${prov} -req -belt-hash -days 2 -set_serial 2
+        -in "${pki}/issuing.csr" -CA "${pki}/root.crt" -CAkey "${pki}/root.key"
+        -extfile "${pki}/extensions.cnf" -extensions issuing_ca -out "${pki}/issuing.crt")
+    openssl_ok(req ${prov} -new -belt-hash -subj "/CN=bee2.example.invalid"
+        -key "${pki}/leaf.key" -out "${pki}/leaf.csr")
+    openssl_ok(x509 ${prov} -req -belt-hash -days 2 -set_serial 3
+        -in "${pki}/leaf.csr" -CA "${pki}/issuing.crt" -CAkey "${pki}/issuing.key"
+        -extfile "${pki}/extensions.cnf" -extensions server_leaf -out "${pki}/leaf.crt")
+    set(verify_args ${prov} -x509_strict -check_ss_sig -purpose sslserver
+        -verify_hostname bee2.example.invalid)
+    openssl_ok(verify ${verify_args} -trusted "${pki}/root.crt"
+        -untrusted "${pki}/issuing.crt" "${pki}/leaf.crt")
+    openssl_fail(verify ${verify_args} -trusted "${pki}/wrong-root.crt"
+        -untrusted "${pki}/issuing.crt" "${pki}/leaf.crt")
+    openssl_fail(verify ${verify_args} -trusted "${pki}/root.crt" "${pki}/leaf.crt")
 else()
     message(FATAL_ERROR "Unsupported BIGN test case: ${CASE}")
 endif()
