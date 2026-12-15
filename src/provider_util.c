@@ -3,6 +3,27 @@
 #include <openssl/core_names.h>
 #include <openssl/crypto.h>
 
+static unsigned char ascii_lower(unsigned char c)
+{
+    return c >= 'A' && c <= 'Z' ? (unsigned char)(c + ('a' - 'A')) : c;
+}
+
+int bee2_ascii_ncasecmp(const char *left, const char *right, size_t count)
+{
+    while (count-- != 0) {
+        const unsigned char a = ascii_lower((unsigned char)*left++);
+        const unsigned char b = ascii_lower((unsigned char)*right++);
+        if (a != b || a == 0)
+            return (int)a - (int)b;
+    }
+    return 0;
+}
+
+int bee2_ascii_casecmp(const char *left, const char *right)
+{
+    return bee2_ascii_ncasecmp(left, right, SIZE_MAX);
+}
+
 int bee2_secret_replace(unsigned char **destination,
                         size_t *destination_length,
                         const void *source,

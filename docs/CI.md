@@ -9,6 +9,7 @@ native support for every operating system.
 
 | OpenSSL | Compiler | Pinned source commit |
 | --- | --- | --- |
+| 3.0.0 | GCC | `89cd17a031e022211684eb7eb41190cf1910f9fa` |
 | 3.0.21 | GCC | `51ea949dc1436e865935b47874b21a3bb31a102e` |
 | 3.5.9 | GCC | `45e844fa2a14ec92d146bd8f5778ac130b6625fb` |
 | 4.0.3 | Clang | `af1775b60dfa141a4ad762585052cabeb9f37e9e` |

@@ -1,3 +1,4 @@
+#include "provider_util.h"
 /* Every documented provider algorithm must be visible through OSSL_PROVIDER. */
 #include <openssl/core_dispatch.h>
 #include <openssl/core_names.h>
@@ -42,7 +43,7 @@ static int names_include(const char *aliases, const char *name, size_t length)
     while (*p != '\0') {
         const char *end = strchr(p, ':');
         size_t n = end == NULL ? strlen(p) : (size_t)(end - p);
-        if (n == length && OPENSSL_strncasecmp(p, name, n) == 0)
+        if (n == length && bee2_ascii_ncasecmp(p, name, n) == 0)
             return 1;
         if (end == NULL)
             break;

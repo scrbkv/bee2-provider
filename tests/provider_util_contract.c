@@ -42,7 +42,14 @@ end:
 
 int main(void)
 {
-    if (!check_replacement()) {
+    if (!check_replacement() ||
+        bee2_ascii_casecmp("BeLt-HaSh", "belt-hash") != 0 ||
+        bee2_ascii_casecmp("1.2.3", "1.2.3") != 0 ||
+        bee2_ascii_ncasecmp("aBc:def", "AbC", 3) != 0 ||
+        bee2_ascii_ncasecmp("ABC", "X", 0) != 0 ||
+        bee2_ascii_casecmp("BASH", "bash256") >= 0 ||
+        bee2_ascii_casecmp("BASH384", "bash256") <= 0 ||
+        bee2_ascii_casecmp("\xC0", "\xE0") == 0) {
         fprintf(stderr, "Provider utility contract failed\n");
         return 1;
     }

@@ -9,7 +9,8 @@ if(BEE2_PROVIDER_ENABLE_INTEROP)
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
 endif()
 
-add_executable(bee2_provider_algorithms provider_algorithms.c)
+add_executable(bee2_provider_algorithms provider_algorithms.c ${CMAKE_SOURCE_DIR}/src/provider_util.c)
+target_include_directories(bee2_provider_algorithms PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(bee2_provider_algorithms PRIVATE OpenSSL::Crypto)
 add_test(NAME bee2_provider_algorithms
     COMMAND bee2_provider_algorithms $<TARGET_FILE_DIR:bee2_provider>)
@@ -374,6 +375,8 @@ add_test(NAME bee2_belt_aead_stb
 set_tests_properties(bee2_belt_aead_stb PROPERTIES LABELS "stb;known_answer;belt;aead;native")
 
 add_executable(bee2_digest_oneshot digest_oneshot.c)
+target_sources(bee2_digest_oneshot PRIVATE ${CMAKE_SOURCE_DIR}/src/provider_util.c)
+target_include_directories(bee2_digest_oneshot PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(bee2_digest_oneshot PRIVATE OpenSSL::Crypto)
 add_test(NAME bee2_digest_oneshot
     COMMAND bee2_digest_oneshot $<TARGET_FILE_DIR:bee2_provider>)
@@ -561,6 +564,8 @@ add_test(NAME bee2_bign_bake_crypto
 set_tests_properties(bee2_bign_bake_crypto PROPERTIES LABELS "crypto;interop;bign;bake;native")
 
 add_executable(bee2_bign_digest_algorithms bign_digest_algorithms.c)
+target_sources(bee2_bign_digest_algorithms PRIVATE ${CMAKE_SOURCE_DIR}/src/provider_util.c)
+target_include_directories(bee2_bign_digest_algorithms PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(bee2_bign_digest_algorithms PRIVATE OpenSSL::Crypto)
 add_test(NAME bee2_bign_digest_algorithms
     COMMAND bee2_bign_digest_algorithms $<TARGET_FILE_DIR:bee2_provider>)
@@ -614,6 +619,8 @@ set_tests_properties(bee2_provider_cipher_dispatch PROPERTIES
 # The public decoder object-reference transfer path must preserve the full
 # provider-native BIGN key and reject malformed references.
 add_executable(bee2_bign_decoder_export bign_decoder_export.c)
+target_sources(bee2_bign_decoder_export PRIVATE ${CMAKE_SOURCE_DIR}/src/provider_util.c)
+target_include_directories(bee2_bign_decoder_export PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(bee2_bign_decoder_export PRIVATE OpenSSL::Crypto)
 add_test(NAME bee2_bign_decoder_export
     COMMAND bee2_bign_decoder_export $<TARGET_FILE_DIR:bee2_provider>)

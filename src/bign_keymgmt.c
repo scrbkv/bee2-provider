@@ -66,9 +66,9 @@ bign_apply_encoding_params(int *encode_explicit, int *encode_cofactor, const OSS
     if (p) {
         if (!OSSL_PARAM_get_utf8_string(p, &value, 0))
             goto cleanup;
-        if (OPENSSL_strcasecmp(value, OSSL_PKEY_EC_ENCODING_EXPLICIT) == 0)
+        if (bee2_ascii_casecmp(value, OSSL_PKEY_EC_ENCODING_EXPLICIT) == 0)
             explicit_encoding = 1;
-        else if (OPENSSL_strcasecmp(value, OSSL_PKEY_EC_ENCODING_GROUP) == 0) {
+        else if (bee2_ascii_casecmp(value, OSSL_PKEY_EC_ENCODING_GROUP) == 0) {
             explicit_encoding = 0;
             cofactor_encoding = 0;
         }
@@ -82,9 +82,9 @@ bign_apply_encoding_params(int *encode_explicit, int *encode_cofactor, const OSS
     if (p) {
         if (!OSSL_PARAM_get_utf8_string(p, &value, 0))
             goto cleanup;
-        if (OPENSSL_strcasecmp(value, "specified") == 0)
+        if (bee2_ascii_casecmp(value, "specified") == 0)
             explicit_encoding = 1;
-        else if (OPENSSL_strcasecmp(value, "cofactor") == 0)
+        else if (bee2_ascii_casecmp(value, "cofactor") == 0)
             cofactor_encoding = 1;
         else
             goto cleanup;

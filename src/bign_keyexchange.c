@@ -182,9 +182,9 @@ static int bign_keyexchange_set_ctx_params(void *vctx, const OSSL_PARAM params[]
 
         if (!OSSL_PARAM_get_utf8_string_ptr(param, &name))
             return 0;
-        if (!name || name[0] == '\0' || OPENSSL_strcasecmp(name, "none") == 0)
+        if (!name || name[0] == '\0' || bee2_ascii_casecmp(name, "none") == 0)
             use_bake_kdf = 0;
-        else if (OPENSSL_strcasecmp(name, BEE2_BAKE_KDF_NAME) == 0)
+        else if (bee2_ascii_casecmp(name, BEE2_BAKE_KDF_NAME) == 0)
             use_bake_kdf = 1;
         else
             return 0;

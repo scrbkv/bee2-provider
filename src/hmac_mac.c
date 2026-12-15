@@ -32,8 +32,8 @@ static const bee2_hmac_digest_t *bash_hmac_find_digest(const char *name) {
     if (!name)
         return NULL;
     for (i = 0; i < sizeof(bee2_bash_hmac_digests) / sizeof(bee2_bash_hmac_digests[0]); ++i) {
-        if (OPENSSL_strcasecmp(name, bee2_bash_hmac_digests[i].name) == 0 ||
-            OPENSSL_strcasecmp(name, bee2_bash_hmac_digests[i].oid) == 0)
+        if (bee2_ascii_casecmp(name, bee2_bash_hmac_digests[i].name) == 0 ||
+            bee2_ascii_casecmp(name, bee2_bash_hmac_digests[i].oid) == 0)
             return &bee2_bash_hmac_digests[i];
     }
     return NULL;
@@ -167,8 +167,8 @@ static int hmac_set_ctx_params(void *vctx, const OSSL_PARAM params[]) {
         if (!OSSL_PARAM_get_utf8_string_ptr(param, &digest_name) ||
             digest_name == NULL)
             return 0;
-        if (OPENSSL_strcasecmp(digest_name, "belt-hash") == 0 ||
-            OPENSSL_strcasecmp(digest_name, BEE2_OID_BELT_HASH) == 0)
+        if (bee2_ascii_casecmp(digest_name, "belt-hash") == 0 ||
+            bee2_ascii_casecmp(digest_name, BEE2_OID_BELT_HASH) == 0)
             new_digest = NULL;
         else if ((new_digest = bash_hmac_find_digest(digest_name)) == NULL)
             return 0;

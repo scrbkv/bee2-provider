@@ -1,3 +1,4 @@
+#include "provider_util.h"
 /* Exercise DECODER_EXPORT_OBJECT with a valid provider-native BIGN key.
  * Most decoder clients take the object-reference path through keymgmt.
  */
@@ -25,7 +26,7 @@ static int has_name(const char *aliases, const char *name)
         const char *end = strchr(s, ':');
         size_t part = end ? (size_t)(end - s) : strlen(s);
 
-        if (part == length && OPENSSL_strncasecmp(s, name, length) == 0)
+        if (part == length && bee2_ascii_ncasecmp(s, name, length) == 0)
             return 1;
         if (!end)
             break;

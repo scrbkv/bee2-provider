@@ -110,7 +110,7 @@ static int check_bign_private_key(void)
         OSSL_PARAM_END
     };
     int ok = ctx != NULL && EVP_PKEY_fromdata_init(ctx) > 0 &&
-             EVP_PKEY_fromdata(ctx, &pkey, EVP_PKEY_PRIVATE_KEY, params) <= 0;
+             EVP_PKEY_fromdata(ctx, &pkey, (EVP_PKEY_KEY_PARAMETERS | OSSL_KEYMGMT_SELECT_PRIVATE_KEY), params) <= 0;
     if (!ok)
         fprintf(stderr, "zero BIGN private scalar was accepted\n");
     EVP_PKEY_free(pkey);

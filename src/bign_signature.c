@@ -1,3 +1,4 @@
+#include "provider_util.h"
 #include "bee2_backend.h"
 #include "bee2_oids.h"
 #include "bign_common.h"
@@ -91,7 +92,7 @@ static const bign_sig_md_oid_t *bign_sig_find_md(const char *name)
     if (name == NULL)
         return NULL;
     for (i = 0; i < sizeof(bign_sig_md_oids) / sizeof(bign_sig_md_oids[0]); ++i)
-        if (OPENSSL_strcasecmp(name, bign_sig_md_oids[i].name) == 0)
+        if (bee2_ascii_casecmp(name, bign_sig_md_oids[i].name) == 0)
             return &bign_sig_md_oids[i];
     return NULL;
 }
@@ -538,8 +539,11 @@ static int bign_sig_sign(void *vctx,
                          size_t tbslen) {
     bee2_bign_sig_ctx_t *ctx = vctx;
 
-    if (ctx->mode != BEE2_BIGN_SIG_SIGN)
+    if (ctx->mode != BEE2_BIGN_SIG_SIGN || siglen == NULL)
         return 0;
+    /* OpenSSL 3.0.0 passes SIZE_MAX instead of forwarding *siglen. */
+    if (sig != NULL && sigsize == SIZE_MAX)
+        sigsize = *siglen;
     return bign_sig_sign_hash(ctx, sig, siglen, sigsize, tbs, tbslen);
 }
 
@@ -710,7 +714,7 @@ static int bign_sig_set_ctx_params(void *vctx, const OSSL_PARAM params[]) {
     p = OSSL_PARAM_locate_const(params, BEE2_SIGNATURE_PARAM_SIG);
     if (p) {
         if (!OSSL_PARAM_get_utf8_string(p, &sig_mode, 0) ||
-            OPENSSL_strcasecmp(sig_mode, "deterministic") != 0) {
+            bee2_ascii_casecmp(sig_mode, "deterministic") != 0) {
             ok = 0;
             goto cleanup;
         }
