@@ -1,0 +1,6 @@
+file(READ "${MODULE}" module_bytes HEX)
+string(HEX "${SOURCE_ROOT}/" source_prefix)
+string(FIND "${module_bytes}" "${source_prefix}" position)
+if(NOT position EQUAL -1)
+    message(FATAL_ERROR "Provider module contains an absolute source path")
+endif()
