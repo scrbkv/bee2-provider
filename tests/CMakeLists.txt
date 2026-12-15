@@ -333,7 +333,6 @@ endif()
 
 add_executable(bee2_bign_der_framing
     bign_der_framing.c
-    ${CMAKE_SOURCE_DIR}/src/belt_pbkdf.c
     ${CMAKE_SOURCE_DIR}/src/bign_asn1.c
     ${CMAKE_SOURCE_DIR}/src/bign_common.c
     ${CMAKE_SOURCE_DIR}/src/provider_util.c)
@@ -516,6 +515,7 @@ add_executable(bee2_bign_stb_pbes2_contract
     bign_stb_pbes2_contract.c
     ${CMAKE_SOURCE_DIR}/src/belt_pbkdf.c
     ${CMAKE_SOURCE_DIR}/src/bign_asn1.c
+    ${CMAKE_SOURCE_DIR}/src/bign_stb_pbes2.c
     ${CMAKE_SOURCE_DIR}/src/bign_common.c
     ${CMAKE_SOURCE_DIR}/src/provider_util.c)
 target_include_directories(bee2_bign_stb_pbes2_contract PRIVATE
@@ -708,7 +708,6 @@ if(BEE2_PROVIDER_BUILD_FUZZERS)
     target_link_libraries(bee2_bign_asn1_fuzz_seed PRIVATE OpenSSL::Crypto)
     add_executable(bee2_bign_asn1_fuzz
         bign_asn1_fuzz.c
-        ${CMAKE_SOURCE_DIR}/src/belt_pbkdf.c
         ${CMAKE_SOURCE_DIR}/src/bign_asn1.c
         ${CMAKE_SOURCE_DIR}/src/bign_common.c
         ${CMAKE_SOURCE_DIR}/src/provider_util.c)
