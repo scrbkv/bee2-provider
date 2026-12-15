@@ -6,6 +6,7 @@
 #include <string.h>
 #include <openssl/crypto.h>
 #include <openssl/objects.h>
+#include <bee2/core/der.h>
 
 int bign_der_sequence_body(const unsigned char *data, size_t length,
                                   const unsigned char **body)
@@ -55,15 +56,15 @@ static int bign_asn1_string_set(ASN1_STRING *str, const unsigned char *data, int
 /* Space for the explicit curve plus ASN.1 tags, lengths and cofactor. */
 #define BIGN_EC_PARAMS_DER_MAX (sizeof(bign_params) + 96)
 
-/* Bee2 encodes ECParameters. OpenSSL adds its optional cofactor. */
+/* Bee2 emits ECParameters without the optional cofactor INTEGER(1). */
 static size_t encode_curve(const bee2_bign_variant_t *variant, int cofactor,
                            unsigned char der[BIGN_EC_PARAMS_DER_MAX])
 {
     bign_params params;
     const unsigned char *body;
-    ASN1_INTEGER *one;
     size_t len = BIGN_EC_PARAMS_DER_MAX, body_len;
-    int integer_len, total;
+    size_t cofactor_len;
+    int total;
     unsigned char *p = der;
 
     if (!bee2_bign_curve_init_std(variant, &params) ||
@@ -74,24 +75,14 @@ static size_t encode_curve(const bee2_bign_variant_t *variant, int cofactor,
     if (!bign_der_sequence_body(der, len, &body))
         return 0;
     body_len = (size_t)(der + len - body);
-    one = ASN1_INTEGER_new();
-    if (one == NULL || !ASN1_INTEGER_set(one, 1)) {
-        ASN1_INTEGER_free(one);
+    cofactor_len = derSIZEEnc(NULL, 1);
+    total = ASN1_object_size(1, (int)(body_len + cofactor_len), V_ASN1_SEQUENCE);
+    if (total <= 0 || (size_t)total > BIGN_EC_PARAMS_DER_MAX)
         return 0;
-    }
-    integer_len = i2d_ASN1_INTEGER(one, NULL);
-    total = integer_len > 0
-        ? ASN1_object_size(1, (int)body_len + integer_len, V_ASN1_SEQUENCE) : 0;
-    if (total <= 0 || (size_t)total > BIGN_EC_PARAMS_DER_MAX) {
-        ASN1_INTEGER_free(one);
-        return 0;
-    }
-    memmove(der + total - body_len - integer_len, body, body_len);
-    ASN1_put_object(&p, 1, (int)body_len + integer_len, V_ASN1_SEQUENCE, V_ASN1_UNIVERSAL);
-    p += body_len;
-    integer_len = i2d_ASN1_INTEGER(one, &p);
-    ASN1_INTEGER_free(one);
-    return integer_len > 0 ? (size_t)total : 0;
+    memmove(der + total - body_len - cofactor_len, body, body_len);
+    ASN1_put_object(&p, 1, (int)(body_len + cofactor_len), V_ASN1_SEQUENCE, V_ASN1_UNIVERSAL);
+    derSIZEEnc(p + body_len, 1);
+    return (size_t)total;
 }
 
 int bee2_bign_asn1_oid_equals(const ASN1_OBJECT *obj, const char *oid)
