@@ -16,6 +16,12 @@ add_test(NAME bee2_provider_algorithms
     COMMAND bee2_provider_algorithms $<TARGET_FILE_DIR:bee2_provider>)
 set_tests_properties(bee2_provider_algorithms PROPERTIES LABELS "crypto;registration;native")
 
+add_executable(bee2_provider_oid_aliases provider_oid_aliases.c)
+target_link_libraries(bee2_provider_oid_aliases PRIVATE OpenSSL::Crypto)
+add_test(NAME bee2_provider_oid_aliases
+    COMMAND bee2_provider_oid_aliases $<TARGET_FILE_DIR:bee2_provider>)
+set_tests_properties(bee2_provider_oid_aliases PROPERTIES LABELS "registration;oid;native")
+
 add_executable(bee2_stb_kat stb_kat.c)
 target_link_libraries(bee2_stb_kat PRIVATE OpenSSL::Crypto)
 add_test(NAME bee2_stb_kat COMMAND bee2_stb_kat $<TARGET_FILE_DIR:bee2_provider>)
@@ -428,6 +434,9 @@ if(BEE2_PROVIDER_ENABLE_INTEROP)
     if(NOT EXISTS "${BEE2_INTEROP_LEGACY_TOOL}")
         message(FATAL_ERROR "BEE2_INTEROP_LEGACY_TOOL is required when enabling interop")
     endif()
+    add_test(NAME bee2_interop_cipher_status
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/interop_cipher_status.py)
+    set_tests_properties(bee2_interop_cipher_status PROPERTIES LABELS "interop;cipher")
     add_executable(bee2_interop_cipher_tool interop_cipher_tool.c)
     target_link_libraries(bee2_interop_cipher_tool PRIVATE OpenSSL::Crypto)
     # Each algorithm is an independent CTest. One long matrix used to
