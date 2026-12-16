@@ -96,41 +96,31 @@ static const OSSL_PARAM *hmac_gettable_params(void *provctx) {
     return bee2_hmac_gettable_params;
 }
 
-static int hmac_get_params(OSSL_PARAM params[]) {
+static int hmac_get_size_params(OSSL_PARAM params[], size_t output_size, size_t block_size) {
     OSSL_PARAM *param;
 
     param = OSSL_PARAM_locate(params, OSSL_MAC_PARAM_SIZE);
-    if (param && !OSSL_PARAM_set_size_t(param, BELT_HMAC_SIZE))
+    if (param && !OSSL_PARAM_set_size_t(param, output_size))
         return 0;
     param = OSSL_PARAM_locate(params, OSSL_MAC_PARAM_BLOCK_SIZE);
-    if (param && !OSSL_PARAM_set_size_t(param, BELT_HMAC_BLOCK_SIZE))
-        return 0;
-    return 1;
+    return param == NULL || OSSL_PARAM_set_size_t(param, block_size);
 }
 
-static const OSSL_PARAM bee2_hmac_gettable_ctx_params[] = {
-    OSSL_PARAM_size_t(OSSL_MAC_PARAM_SIZE, NULL),
-    OSSL_PARAM_size_t(OSSL_MAC_PARAM_BLOCK_SIZE, NULL),
-    OSSL_PARAM_END};
+static int hmac_get_params(OSSL_PARAM params[]) {
+    return hmac_get_size_params(params, BELT_HMAC_SIZE, BELT_HMAC_BLOCK_SIZE);
+}
 
 static const OSSL_PARAM *hmac_gettable_ctx_params(void *vctx, void *provctx) {
     (void)vctx;
     (void)provctx;
-    return bee2_hmac_gettable_ctx_params;
+    return bee2_hmac_gettable_params;
 }
 
 static int hmac_get_ctx_params(void *vctx, OSSL_PARAM params[]) {
     const bee2_hmac_ctx_t *ctx = vctx;
-    OSSL_PARAM *param;
     size_t block_size = ctx->bash_digest ? ctx->bash_digest->block_size : BELT_HMAC_BLOCK_SIZE;
 
-    param = OSSL_PARAM_locate(params, OSSL_MAC_PARAM_SIZE);
-    if (param && !OSSL_PARAM_set_size_t(param, ctx->output_size))
-        return 0;
-    param = OSSL_PARAM_locate(params, OSSL_MAC_PARAM_BLOCK_SIZE);
-    if (param && !OSSL_PARAM_set_size_t(param, block_size))
-        return 0;
-    return 1;
+    return hmac_get_size_params(params, ctx->output_size, block_size);
 }
 
 static const OSSL_PARAM bee2_hmac_settable_ctx_params[] = {
@@ -151,10 +141,8 @@ static int hmac_set_ctx_params(void *vctx, const OSSL_PARAM params[]) {
     const OSSL_PARAM *param;
     const char *digest_name = NULL;
     const void *key = NULL;
-    unsigned char *new_key = NULL;
     size_t key_len = 0, new_output_size, digest_size;
     int new_output_size_set, change_digest = 0;
-    int change_key = 0;
 
     if (!params)
         return 1;
@@ -190,26 +178,15 @@ static int hmac_set_ctx_params(void *vctx, const OSSL_PARAM params[]) {
     param = OSSL_PARAM_locate_const(params, OSSL_MAC_PARAM_KEY);
     if (param) {
         if (!OSSL_PARAM_get_octet_string_ptr(param, &key, &key_len) ||
-            (key == NULL && key_len != 0))
+            !bee2_secret_replace(&ctx->key, &ctx->key_len, key, key_len))
             return 0;
-        if (key_len != 0) {
-            new_key = OPENSSL_memdup(key, key_len);
-            if (!new_key)
-                return 0;
-        }
-        change_key = 1;
-    }
-
-    if (change_key) {
-        OPENSSL_clear_free(ctx->key, ctx->key_len);
-        ctx->key = new_key;
-        ctx->key_len = key_len;
         ctx->key_set = 1;
+        ctx->initialized = 0;
     }
     ctx->bash_digest = new_digest;
     ctx->output_size = new_output_size;
     ctx->output_size_set = new_output_size_set;
-    if (change_digest || change_key)
+    if (change_digest)
         ctx->initialized = 0;
     return 1;
 }
@@ -274,8 +251,6 @@ hmac_init(void *vctx, const unsigned char *key, size_t key_len, const OSSL_PARAM
             return 0;
         ctx->key_set = 1;
     }
-    if (!ctx->key_set)
-        return 0;
     return hmac_start(ctx);
 }
 

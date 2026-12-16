@@ -1,27 +1,7 @@
-/*
- * belt_mac.c — OpenSSL 3.x provider: BELT-MAC (STB 34.101.31)
- *
- * BELT-MAC is a CBC-MAC variant built on the BELT block cipher.
- *   Key   : 32 bytes (256-bit)
- *   Output:  8 bytes (64-bit)
- *
- * OID: 1.2.112.0.2.0.34.101.31.53
- *
- * NOTE: All provider-side functions are prefixed with provider_belt_mac_ to
- * avoid name collisions with the provider-local Bee2 adapter functions
- * (belt_mac_restart, belt_mac_update, etc.).
- */
+/* BELT-MAC (STB 34.101.31) with 128-, 192- or 256-bit keys. */
 
 #include "bee2_backend.h"
 #include "provider.h"
-
-#define BELT_MAC_OUTPUT_SIZE BELT_MAC_SIZE /* 8 bytes */
-
-/* ------------------------------------------------------------------ */
-/*  Context                                                             */
-/*                                                                      */
-/*  The Bee2 adapter retains the expanded key needed for reset.        */
-/* ------------------------------------------------------------------ */
 
 typedef struct {
     belt_mac_ctx_t backend_state;
@@ -54,12 +34,7 @@ static void provider_belt_mac_freectx(void *vctx) {
 }
 
 static void *provider_belt_mac_dupctx(void *vctx) {
-    bee2_belt_mac_ctx_t *src = vctx;
-    bee2_belt_mac_ctx_t *dst = OPENSSL_malloc(sizeof(*dst));
-    if (!dst)
-        return NULL;
-    memcpy(dst, src, sizeof(*dst));
-    return dst;
+    return OPENSSL_memdup(vctx, sizeof(bee2_belt_mac_ctx_t));
 }
 
 static int provider_belt_mac_set_ctx_params(void *vctx, const OSSL_PARAM params[]);
@@ -108,14 +83,14 @@ static int provider_belt_mac_final(void *vctx, unsigned char *out, size_t *outl,
     if (!c->initialized)
         return 0;
     if (out == NULL) {
-        *outl = BELT_MAC_OUTPUT_SIZE;
+        *outl = BELT_MAC_SIZE;
         return 1;
     }
-    if (outsize < BELT_MAC_OUTPUT_SIZE)
+    if (outsize < BELT_MAC_SIZE)
         return 0;
     belt_mac_get(&c->backend_state, out);
     c->initialized = 0;
-    *outl = BELT_MAC_OUTPUT_SIZE;
+    *outl = BELT_MAC_SIZE;
     return 1;
 }
 
@@ -129,7 +104,7 @@ static const OSSL_PARAM *provider_belt_mac_gettable_params(void *provctx) {
 
 static int provider_belt_mac_get_params(OSSL_PARAM params[]) {
     OSSL_PARAM *p = OSSL_PARAM_locate(params, OSSL_MAC_PARAM_SIZE);
-    if (p && !OSSL_PARAM_set_size_t(p, BELT_MAC_OUTPUT_SIZE))
+    if (p && !OSSL_PARAM_set_size_t(p, BELT_MAC_SIZE))
         return 0;
     return 1;
 }
