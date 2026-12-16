@@ -581,13 +581,7 @@ static const OSSL_PARAM bee2_cipher_ctx_settable[] = {
     OSSL_PARAM_size_t(OSSL_CIPHER_PARAM_KEYLEN, NULL),
     OSSL_PARAM_END};
 
-static const OSSL_PARAM *belt_ecb_gettable_ctx_params(void *cctx, void *provctx) {
-    (void)cctx;
-    (void)provctx;
-    return bee2_cipher_ctx_gettable;
-}
-
-static const OSSL_PARAM *belt_bde_gettable_ctx_params(void *cctx, void *provctx) {
+static const OSSL_PARAM *belt_block_gettable_ctx_params(void *cctx, void *provctx) {
     (void)cctx;
     (void)provctx;
     return bee2_cipher_ctx_gettable;
@@ -599,13 +593,7 @@ static const OSSL_PARAM *belt_cbc_gettable_ctx_params(void *cctx, void *provctx)
     return bee2_cipher_iv_ctx_gettable;
 }
 
-static const OSSL_PARAM *belt_cfb_gettable_ctx_params(void *cctx, void *provctx) {
-    (void)cctx;
-    (void)provctx;
-    return bee2_cipher_stream_ctx_gettable;
-}
-
-static const OSSL_PARAM *belt_ctr_gettable_ctx_params(void *cctx, void *provctx) {
+static const OSSL_PARAM *belt_stream_gettable_ctx_params(void *cctx, void *provctx) {
     (void)cctx;
     (void)provctx;
     return bee2_cipher_stream_ctx_gettable;
@@ -706,7 +694,7 @@ static int belt_set_ctx_params(void *vctx, const OSSL_PARAM params[]) {
     return 1;
 }
 
-#define BELT_DISPATCH(KEYBITS, MODE_LC) \
+#define BELT_DISPATCH(KEYBITS, MODE_LC, CTX_PARAMS) \
     const OSSL_DISPATCH bee2_belt_##KEYBITS##_##MODE_LC##_functions[] = { \
         {OSSL_FUNC_CIPHER_NEWCTX, (void (*)(void))belt_##KEYBITS##_##MODE_LC##_newctx}, \
         {OSSL_FUNC_CIPHER_FREECTX, (void (*)(void))belt_freectx}, \
@@ -719,23 +707,23 @@ static int belt_set_ctx_params(void *vctx, const OSSL_PARAM params[]) {
         {OSSL_FUNC_CIPHER_GET_PARAMS, (void (*)(void))belt_##KEYBITS##_##MODE_LC##_get_params}, \
         {OSSL_FUNC_CIPHER_GETTABLE_PARAMS, (void (*)(void))belt_gettable_params}, \
         {OSSL_FUNC_CIPHER_GET_CTX_PARAMS, (void (*)(void))belt_get_ctx_params}, \
-        {OSSL_FUNC_CIPHER_GETTABLE_CTX_PARAMS, (void (*)(void))belt_##MODE_LC##_gettable_ctx_params}, \
+        {OSSL_FUNC_CIPHER_GETTABLE_CTX_PARAMS, (void (*)(void))belt_##CTX_PARAMS##_gettable_ctx_params}, \
         {OSSL_FUNC_CIPHER_SET_CTX_PARAMS, (void (*)(void))belt_set_ctx_params}, \
         {OSSL_FUNC_CIPHER_SETTABLE_CTX_PARAMS, (void (*)(void))belt_settable_ctx_params}, \
         {0, NULL}}
 
-BELT_DISPATCH(128, ecb);
-BELT_DISPATCH(192, ecb);
-BELT_DISPATCH(256, ecb);
-BELT_DISPATCH(128, cbc);
-BELT_DISPATCH(192, cbc);
-BELT_DISPATCH(256, cbc);
-BELT_DISPATCH(128, cfb);
-BELT_DISPATCH(192, cfb);
-BELT_DISPATCH(256, cfb);
-BELT_DISPATCH(128, ctr);
-BELT_DISPATCH(192, ctr);
-BELT_DISPATCH(256, ctr);
-BELT_DISPATCH(128, bde);
-BELT_DISPATCH(192, bde);
-BELT_DISPATCH(256, bde);
+BELT_DISPATCH(128, ecb, block);
+BELT_DISPATCH(192, ecb, block);
+BELT_DISPATCH(256, ecb, block);
+BELT_DISPATCH(128, cbc, cbc);
+BELT_DISPATCH(192, cbc, cbc);
+BELT_DISPATCH(256, cbc, cbc);
+BELT_DISPATCH(128, cfb, stream);
+BELT_DISPATCH(192, cfb, stream);
+BELT_DISPATCH(256, cfb, stream);
+BELT_DISPATCH(128, ctr, stream);
+BELT_DISPATCH(192, ctr, stream);
+BELT_DISPATCH(256, ctr, stream);
+BELT_DISPATCH(128, bde, block);
+BELT_DISPATCH(192, bde, block);
+BELT_DISPATCH(256, bde, block);
