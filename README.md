@@ -38,9 +38,9 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
-With a separately installed OpenSSL, configure
-`-DOPENSSL_ROOT_DIR=/path/to/openssl`. The runtime dynamic linker must load
-`libcrypto` from the same OpenSSL installation used for building the provider.
+For a separate OpenSSL installation, set `OPENSSL_ROOT_DIR` when configuring.
+See [testing with another OpenSSL](docs/TESTING.md#build-and-run) for selecting
+the CLI and runtime library.
 
 ## Installation and loading
 
@@ -48,7 +48,8 @@ With a separately installed OpenSSL, configure
 cmake --install build --prefix /usr/local
 ```
 
-By default the module is installed under `lib/ossl-modules` within the prefix.
+The default module directory is `${CMAKE_INSTALL_LIBDIR}/ossl-modules`
+under the install prefix (often `lib/ossl-modules`).
 Set `BEE2_PROVIDER_INSTALL_DIR` at CMake configuration time to choose another
 relative module directory. The module suffix follows the platform.
 
@@ -97,13 +98,6 @@ verification, BELT padding and CTS, and EVP parameters. In particular,
 use the encoder API for encrypted DER.
 
 ## Tests
-
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
-    -DBEE2_PROVIDER_BUILD_TESTS=ON
-cmake --build build --parallel
-ctest --test-dir build --output-on-failure
-```
 
 See [testing](docs/TESTING.md) for interop and coverage and [CI](docs/CI.md)
 for the tested OpenSSL versions on Linux.

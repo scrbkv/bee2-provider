@@ -11,10 +11,12 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
-Select another OpenSSL installation with `OPENSSL_ROOT_DIR` and, for tests
-using the OpenSSL command-line tool, `BEE2_OPENSSL_EXECUTABLE`. The `openssl`
-executable and runtime `libcrypto` must belong to the selected OpenSSL
-installation. Configure the loader search path where necessary.
+To test against another OpenSSL installation, configure a fresh build tree
+with `-DOPENSSL_ROOT_DIR=/path/to/openssl`. CMake looks for the CLI under
+that prefix before falling back to the system search path. To select the
+CLI explicitly, pass `-DBEE2_OPENSSL_EXECUTABLE=/path/to/openssl/bin/openssl`.
+Use the CLI and runtime `libcrypto` from the same installation, and set
+the loader search path if needed.
 
 Run the regression or STB groups separately:
 
