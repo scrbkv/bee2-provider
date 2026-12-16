@@ -15,9 +15,68 @@ typedef struct {
     OSSL_FUNC_cipher_freectx_fn *freectx;
     OSSL_FUNC_cipher_dupctx_fn *dupctx;
     OSSL_FUNC_cipher_encrypt_init_fn *init;
+    OSSL_FUNC_cipher_decrypt_init_fn *decrypt;
     OSSL_FUNC_cipher_cipher_fn *cipher;
     OSSL_FUNC_cipher_get_ctx_params_fn *getparams;
 } methods_t;
+
+static int bytes_are(const unsigned char *p, size_t n, unsigned char value)
+{
+    size_t i;
+    for (i = 0; i < n; ++i)
+        if (p[i] != value)
+            return 0;
+    return 1;
+}
+
+static int check_aead_one_shot(const methods_t *m,
+                               void *ctx,
+                               const unsigned char *key,
+                               size_t keylen,
+                               const unsigned char *iv,
+                               size_t ivlen,
+                               const unsigned char *ciphertext,
+                               const unsigned char *plaintext,
+                               size_t len,
+                               unsigned char *tag,
+                               size_t taglen)
+{
+    unsigned char out[128];
+    size_t outlen = sizeof(out);
+    OSSL_PARAM expected[] = {
+        OSSL_PARAM_octet_string(OSSL_CIPHER_PARAM_AEAD_TAG, tag, taglen),
+        OSSL_PARAM_END
+    };
+    int test;
+
+    if (len >= sizeof(out) || !m->decrypt(ctx, key, keylen, iv, ivlen, expected) ||
+        !m->cipher(ctx, out, &outlen, sizeof(out), ciphertext, len) ||
+        outlen != len || CRYPTO_memcmp(out, plaintext, len) != 0)
+        return 0;
+
+    tag[0] ^= 1;
+    for (test = 0; test < 3; ++test) {
+        const unsigned char *input = ciphertext;
+
+        memset(out, 0xA5, sizeof(out));
+        if (test == 1) {
+            memcpy(out, ciphertext, len);
+            input = out;
+        }
+        outlen = sizeof(out);
+        if (!m->decrypt(ctx, key, keylen, iv, ivlen, test == 2 ? NULL : expected) ||
+            m->cipher(ctx, out, &outlen, sizeof(out), input, len) ||
+            outlen != 0 || !bytes_are(out, len, 0) ||
+            !bytes_are(out + len, sizeof(out) - len, 0xA5))
+            return 0;
+    }
+    /* A rejected Update must leave the not-yet-written buffer untouched. */
+    memset(out, 0xA5, sizeof(out));
+    outlen = sizeof(out);
+    return m->decrypt(ctx, key, keylen, iv, ivlen, expected) &&
+           !m->cipher(ctx, out, &outlen, len - 1, ciphertext, len) &&
+           outlen == 0 && bytes_are(out, sizeof(out), 0xA5);
+}
 
 static int inspect(const OSSL_ALGORITHM *alg, OSSL_PROVIDER *provider)
 {
@@ -68,6 +127,8 @@ static int inspect(const OSSL_ALGORITHM *alg, OSSL_PROVIDER *provider)
         case OSSL_FUNC_CIPHER_DUPCTX: m.dupctx = OSSL_FUNC_cipher_dupctx(fn); break;
         case OSSL_FUNC_CIPHER_ENCRYPT_INIT:
             m.init = OSSL_FUNC_cipher_encrypt_init(fn); break;
+        case OSSL_FUNC_CIPHER_DECRYPT_INIT:
+            m.decrypt = OSSL_FUNC_cipher_decrypt_init(fn); break;
         case OSSL_FUNC_CIPHER_CIPHER: m.cipher = OSSL_FUNC_cipher_cipher(fn); break;
         case OSSL_FUNC_CIPHER_GET_CTX_PARAMS:
             m.getparams = OSSL_FUNC_cipher_get_ctx_params(fn); break;
@@ -75,7 +136,7 @@ static int inspect(const OSSL_ALGORITHM *alg, OSSL_PROVIDER *provider)
     }
 
     if (!m.newctx || !m.freectx || !m.dupctx || !m.init || !m.cipher ||
-        (taglen && !m.getparams))
+        (taglen && (!m.getparams || !m.decrypt)))
         goto done;
     ctx = m.newctx(OSSL_PROVIDER_get0_provider_ctx(provider));
     if (!ctx || !m.init(ctx, key, keylen, ivlen ? iv : NULL, ivlen,
@@ -114,7 +175,9 @@ static int inspect(const OSSL_ALGORITHM *alg, OSSL_PROVIDER *provider)
         if (!m.getparams(ctx, get_direct) ||
             !m.getparams(clone, get_direct) ||
             EVP_CIPHER_CTX_get_params(evp, get_evp) <= 0 ||
-            CRYPTO_memcmp(tag, reference_tag, taglen) != 0)
+            CRYPTO_memcmp(tag, reference_tag, taglen) != 0 ||
+            !check_aead_one_shot(&m, clone, key, keylen, iv, ivlen,
+                                 got, data, gotlen, tag, taglen))
             goto done;
     }
     ok = 1;

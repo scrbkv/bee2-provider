@@ -1,3 +1,4 @@
+#include "provider_util.h"
 /* Verify advertised BIGN signature algorithm names select their digest. */
 #include <openssl/core_dispatch.h>
 #include <openssl/core_names.h>
@@ -32,7 +33,7 @@ static int contains_name(const char *aliases, const char *name)
     while (*p != '\0') {
         const char *q = strchr(p, ':');
         size_t part_len = q == NULL ? strlen(p) : (size_t)(q - p);
-        if (part_len == len && OPENSSL_strncasecmp(p, name, len) == 0)
+        if (part_len == len && bee2_ascii_ncasecmp(p, name, len) == 0)
             return 1;
         if (q == NULL)
             break;
@@ -107,23 +108,23 @@ static int check_named_signature(const OSSL_ALGORITHM *alg,
         goto end;
     ctx = newctx(OSSL_PROVIDER_get0_provider_ctx(provider), NULL);
     if (ctx == NULL || get(ctx, query) <= 0 ||
-        OPENSSL_strcasecmp(reported, test->digest) != 0)
+        bee2_ascii_casecmp(reported, test->digest) != 0)
         goto end;
     OPENSSL_strlcpy(wrong, test->wrong_digest, sizeof(wrong));
     if (set(ctx, value) > 0)
         goto end;
     memset(reported, 0, sizeof(reported));
-    if (get(ctx, query) <= 0 || OPENSSL_strcasecmp(reported, test->digest) != 0)
+    if (get(ctx, query) <= 0 || bee2_ascii_casecmp(reported, test->digest) != 0)
         goto end;
     OPENSSL_strlcpy(correct, test->digest, sizeof(correct));
     value[0] = OSSL_PARAM_construct_utf8_string(OSSL_SIGNATURE_PARAM_DIGEST, correct, 0);
     if (set(ctx, value) <= 0)
         goto end;
     memset(reported, 0, sizeof(reported));
-    if (get(ctx, query) <= 0 || OPENSSL_strcasecmp(reported, test->digest) != 0 ||
+    if (get(ctx, query) <= 0 || bee2_ascii_casecmp(reported, test->digest) != 0 ||
         get(ctx, query_state) <= 0 || deterministic != 0 ||
-        digest_size != (OPENSSL_strcasecmp(test->digest, "bash384") == 0 ? 48u :
-                       OPENSSL_strcasecmp(test->digest, "bash512") == 0 ? 64u : 32u) ||
+        digest_size != (bee2_ascii_casecmp(test->digest, "bash384") == 0 ? 48u :
+                       bee2_ascii_casecmp(test->digest, "bash512") == 0 ? 64u : 32u) ||
         set(ctx, reject_mode) > 0 ||
         get(ctx, query_state) <= 0 || deterministic != 0 ||
         set(ctx, enable_mode) <= 0 ||
@@ -142,7 +143,7 @@ static int check_named_signature(const OSSL_ALGORITHM *alg,
     }
     memset(reported, 0, sizeof(reported));
     if (get(ctx, query) <= 0 ||
-        OPENSSL_strcasecmp(reported, test->digest) != 0 ||
+        bee2_ascii_casecmp(reported, test->digest) != 0 ||
         get(ctx, query_state) <= 0 || deterministic != 1)
         goto end;
     ok = 1;

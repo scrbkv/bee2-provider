@@ -1,3 +1,4 @@
+#include "provider_util.h"
 #include "bee2_backend.h"
 #include "bee2_oids.h"
 #include "bign_common.h"
@@ -91,7 +92,7 @@ static const bign_sig_md_oid_t *bign_sig_find_md(const char *name)
     if (name == NULL)
         return NULL;
     for (i = 0; i < sizeof(bign_sig_md_oids) / sizeof(bign_sig_md_oids[0]); ++i)
-        if (OPENSSL_strcasecmp(name, bign_sig_md_oids[i].name) == 0)
+        if (bee2_ascii_casecmp(name, bign_sig_md_oids[i].name) == 0)
             return &bign_sig_md_oids[i];
     return NULL;
 }
@@ -122,21 +123,28 @@ static const char *bign_sig_hash_oid(const bee2_bign_sig_ctx_t *ctx) {
     return bign_sig_mdname_to_hash_oid(name);
 }
 
+typedef enum {
+    BIGN_SIG_GENERIC,
+    BIGN_SIG_256_HBELT,
+    BIGN_SIG_384_BASH384,
+    BIGN_SIG_512_BASH512
+} bee2_bign_sig_path_t;
+
 /* The public fixed-curve APIs cache their curve and precomputation.
  * Their signature functions hardcode the hash OID; use the generic API
  * whenever that OID does not match the selected digest. */
-static int bign_sig_fixed_curve(const bee2_bign_sig_ctx_t *ctx,
-                                const char *hash_oid) {
+static bee2_bign_sig_path_t bign_sig_fixed_curve(const bee2_bign_sig_ctx_t *ctx,
+                                                 const char *hash_oid) {
     if (ctx->variant == bee2_bign_variant_256() &&
         strcmp(hash_oid, BEE2_OID_BELT_HASH) == 0)
-        return 1;
+        return BIGN_SIG_256_HBELT;
     if (ctx->variant == bee2_bign_variant_384() &&
         strcmp(hash_oid, BEE2_OID_BASH384) == 0)
-        return 2;
+        return BIGN_SIG_384_BASH384;
     if (ctx->variant == bee2_bign_variant_512() &&
         strcmp(hash_oid, BEE2_OID_BASH512) == 0)
-        return 3;
-    return 0;
+        return BIGN_SIG_512_BASH512;
+    return BIGN_SIG_GENERIC;
 }
 
 static const char *bign_sig_md_to_oid(const bee2_bign_sig_ctx_t *ctx) {
@@ -304,17 +312,17 @@ static int bign_sig_sign_hash(const bee2_bign_sig_ctx_t *ctx,
     rng.strength = ctx->variant->security_bits;
     OPENSSL_cleanse(&curve, sizeof(curve));
     switch (bign_sig_fixed_curve(ctx, hash_oid)) {
-    case 1:
+    case BIGN_SIG_256_HBELT:
         code = ctx->deterministic ?
             bign128Sign2(sig, hash, ctx->key->priv, NULL, 0) :
             bign128Sign(sig, hash, ctx->key->priv, bee2_bign_openssl_rng, &rng);
         break;
-    case 2:
+    case BIGN_SIG_384_BASH384:
         code = ctx->deterministic ?
             bign192Sign2(sig, hash, ctx->key->priv, NULL, 0) :
             bign192Sign(sig, hash, ctx->key->priv, bee2_bign_openssl_rng, &rng);
         break;
-    case 3:
+    case BIGN_SIG_512_BASH512:
         code = ctx->deterministic ?
             bign256Sign2(sig, hash, ctx->key->priv, NULL, 0) :
             bign256Sign(sig, hash, ctx->key->priv, bee2_bign_openssl_rng, &rng);
@@ -364,13 +372,13 @@ static int bign_sig_verify_hash(const bee2_bign_sig_ctx_t *ctx,
 
     OPENSSL_cleanse(&curve, sizeof(curve));
     switch (bign_sig_fixed_curve(ctx, hash_oid)) {
-    case 1:
+    case BIGN_SIG_256_HBELT:
         code = bign128Verify(hash, sig, ctx->key->pub);
         break;
-    case 2:
+    case BIGN_SIG_384_BASH384:
         code = bign192Verify(hash, sig, ctx->key->pub);
         break;
-    case 3:
+    case BIGN_SIG_512_BASH512:
         code = bign256Verify(hash, sig, ctx->key->pub);
         break;
     default:
@@ -538,8 +546,11 @@ static int bign_sig_sign(void *vctx,
                          size_t tbslen) {
     bee2_bign_sig_ctx_t *ctx = vctx;
 
-    if (ctx->mode != BEE2_BIGN_SIG_SIGN)
+    if (ctx->mode != BEE2_BIGN_SIG_SIGN || siglen == NULL)
         return 0;
+    /* OpenSSL 3.0.0 passes SIZE_MAX instead of forwarding *siglen. */
+    if (sig != NULL && sigsize == SIZE_MAX)
+        sigsize = *siglen;
     return bign_sig_sign_hash(ctx, sig, siglen, sigsize, tbs, tbslen);
 }
 
@@ -710,7 +721,7 @@ static int bign_sig_set_ctx_params(void *vctx, const OSSL_PARAM params[]) {
     p = OSSL_PARAM_locate_const(params, BEE2_SIGNATURE_PARAM_SIG);
     if (p) {
         if (!OSSL_PARAM_get_utf8_string(p, &sig_mode, 0) ||
-            OPENSSL_strcasecmp(sig_mode, "deterministic") != 0) {
+            bee2_ascii_casecmp(sig_mode, "deterministic") != 0) {
             ok = 0;
             goto cleanup;
         }

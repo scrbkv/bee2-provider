@@ -15,6 +15,7 @@ X509_SIG *bee2_stb_pbes2_protect(const unsigned char *scalar, size_t scalar_len,
                                const unsigned char *password, size_t password_len,
                                unsigned int iterations, size_t salt_len, OSSL_LIB_CTX *libctx);
 
+#ifdef BEE2_TEST_PBES2_INTERNALS
 /* Check the PBES2 encryption OID without requesting a password. */
 int bee2_stb_pbes2_is_stb(const X509_SIG *encrypted);
 
@@ -23,5 +24,7 @@ PKCS8_PRIV_KEY_INFO *bee2_stb_pbes2_decrypt(const X509_SIG *encrypted,
                                             const unsigned char *password,
                                             size_t password_len,
                                             unsigned int max_iterations, int *recognised);
+
+#endif
 
 #endif

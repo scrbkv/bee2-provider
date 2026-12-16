@@ -1,3 +1,4 @@
+#include "provider_util.h"
 #include "bign_asn1.h"
 #include "bign_der_frame.h"
 #include "bign_stb_pbes2.h"
@@ -84,7 +85,7 @@ static int encoder_set_params(void *vctx, const OSSL_PARAM params[])
         p = OSSL_PARAM_locate_const(params, OSSL_ENCODER_PARAM_PROPERTIES);
         if (p != NULL && !OSSL_PARAM_get_utf8_string_ptr(p, &properties))
             return 0;
-        if (name != NULL && OPENSSL_strcasecmp(name, "default") == 0)
+        if (name != NULL && bee2_ascii_casecmp(name, "default") == 0)
             name = "belt-kwp256";
         if (name != NULL && (cipher = EVP_CIPHER_fetch(ctx->libctx, name, properties)) == NULL)
             return 0;

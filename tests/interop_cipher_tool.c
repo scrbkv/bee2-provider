@@ -16,6 +16,8 @@
 
 #define LIMIT 1048576
 
+enum { ADAPTER_ERROR = 2, DECRYPT_REJECTED = 3 };
+
 static int digit(char c)
 {
     if (c >= '0' && c <= '9') return c - '0';
@@ -71,7 +73,8 @@ int main(int argc, char **argv)
     unsigned char key[64], iv[64], aad[1024];
     unsigned char *input = NULL, *output = NULL;
     size_t keylen = 0, ivlen = 0, aadlen = 0, inlen = 0, ctlen, taglen;
-    int enc, is_aead, is_bash, len = 0, last = 0, ok = 0;
+    int enc, is_aead, is_bash, is_kwp, len = 0, last = 0;
+    int status = ADAPTER_ERROR;
     EVP_CIPHER_CTX *ctx = NULL;
     const EVP_CIPHER *cipher = NULL;
 #if OPENSSL_VERSION_NUMBER < 0x30000000L
@@ -84,22 +87,23 @@ int main(int argc, char **argv)
     if (argc != 9 || (strcmp(argv[3], "enc") != 0 && strcmp(argv[3], "dec") != 0)) {
         fprintf(stderr, "usage: cipher-tool <provider-path|-> <algorithm> <enc|dec> "
                 "<hex-key> <hex-iv|-> <hex-aad|-> <in> <out>\n");
-        return 2;
+        return ADAPTER_ERROR;
     }
     enc = strcmp(argv[3], "enc") == 0;
     is_bash = strstr(argv[2], "bash-prg-ae") != NULL;
+    is_kwp = strncmp(argv[2], "belt-kwp", 8) == 0;
     is_aead = is_bash || strstr(argv[2], "belt-che") != NULL ||
               strstr(argv[2], "belt-dwp") != NULL;
     taglen = is_bash ? 32 : (is_aead ? 8 : 0);
     if (!decode(argv[4], key, sizeof(key), &keylen) ||
         !decode(argv[5], iv, sizeof(iv), &ivlen) ||
         !decode(argv[6], aad, sizeof(aad), &aadlen))
-        return 2;
-    if (keylen != 16 && keylen != 24 && keylen != 32) return 2;
-    if (is_bash && (ivlen != 0 || keylen != 32)) return 2;
-    if (!is_aead && aadlen) return 2;
-    if (!is_bash && is_aead && ivlen != 16) return 2;
-    if (!is_aead && ivlen != 0) return 2;
+        return ADAPTER_ERROR;
+    if (keylen != 16 && keylen != 24 && keylen != 32) return ADAPTER_ERROR;
+    if (is_bash && (ivlen != 0 || keylen != 32)) return ADAPTER_ERROR;
+    if (!is_aead && aadlen) return ADAPTER_ERROR;
+    if (!is_bash && is_aead && ivlen != 16) return ADAPTER_ERROR;
+    if (!is_aead && ivlen != 0) return ADAPTER_ERROR;
     input = malloc(LIMIT + 1);
     output = malloc(LIMIT + 128);
     if (!input || !output || !read_file(argv[7], input, &inlen)) goto done;
@@ -162,10 +166,24 @@ int main(int argc, char **argv)
     } else
 #endif
     {
-        if (!EVP_CipherUpdate(ctx, output, &len, input, (int)ctlen)) goto done;
+        if (!EVP_CipherUpdate(ctx, output, &len, input, (int)ctlen)) {
+            /* KWP unwraps in Update. The legacy engine also authenticates
+             * AEAD during its one-shot update. */
+            if (!enc && (is_kwp
+#if OPENSSL_VERSION_NUMBER < 0x30000000L
+                         || is_aead
+#endif
+                         ))
+                status = DECRYPT_REJECTED;
+            goto done;
+        }
         if (len < 0 || (size_t)len > LIMIT + 64) goto done;
     }
-    if (!EVP_CipherFinal_ex(ctx, output + len, &last)) goto done;
+    if (!EVP_CipherFinal_ex(ctx, output + len, &last)) {
+        if (!enc && (is_aead || is_kwp))
+            status = DECRYPT_REJECTED;
+        goto done;
+    }
     if (last < 0 || (size_t)(len + last) > LIMIT + 64) goto done;
     ctlen = (size_t)(len + last);
 #if OPENSSL_VERSION_NUMBER >= 0x30000000L
@@ -176,9 +194,10 @@ int main(int argc, char **argv)
         ctlen += taglen;
     }
 #endif
-    ok = write_file(argv[8], output, ctlen);
+    if (write_file(argv[8], output, ctlen))
+        status = 0;
 done:
-    if (!ok) {
+    if (status == ADAPTER_ERROR) {
         fprintf(stderr, "cipher adapter failed: %s (%s)\n", argv[2], argv[3]);
         ERR_print_errors_fp(stderr);
     }
@@ -197,5 +216,5 @@ done:
     if (output) { OPENSSL_cleanse(output, LIMIT + 128); free(output); }
     OPENSSL_cleanse(key, sizeof(key));
     OPENSSL_cleanse(iv, sizeof(iv));
-    return ok ? 0 : 1;
+    return status;
 }

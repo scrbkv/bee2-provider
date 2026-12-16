@@ -1,3 +1,4 @@
+#include "provider_util.h"
 /* Exercise one-shot digest dispatch and the EVP interfaces. */
 #include <openssl/core_dispatch.h>
 #include <openssl/crypto.h>
@@ -27,7 +28,7 @@ static int matches_name(const char *names, const char *name)
         const char *end = strchr(names, ':');
         size_t part_length = end != NULL ? (size_t)(end - names) : strlen(names);
 
-        if (part_length == length && OPENSSL_strncasecmp(names, name, length) == 0)
+        if (part_length == length && bee2_ascii_ncasecmp(names, name, length) == 0)
             return 1;
         if (end == NULL)
             break;

@@ -237,7 +237,7 @@ static int test_private_only_public_export(void)
 
     ctx = EVP_PKEY_CTX_new_from_name(NULL, "bign-256", "provider=bee2");
     if (!ctx || EVP_PKEY_fromdata_init(ctx) <= 0 ||
-        EVP_PKEY_fromdata(ctx, &key, EVP_PKEY_PRIVATE_KEY, params) <= 0 ||
+        EVP_PKEY_fromdata(ctx, &key, (EVP_PKEY_KEY_PARAMETERS | OSSL_KEYMGMT_SELECT_PRIVATE_KEY), params) <= 0 ||
         !EVP_PKEY_get_octet_string_param(key, OSSL_PKEY_PARAM_PUB_KEY,
                                          first, sizeof(first), &first_len) ||
         !EVP_PKEY_get_octet_string_param(key, OSSL_PKEY_PARAM_PUB_KEY,

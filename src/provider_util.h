@@ -4,6 +4,10 @@
 #include <stddef.h>
 #include <openssl/params.h>
 
+/* Compare ASCII algorithm names without depending on the process locale. */
+int bee2_ascii_casecmp(const char *left, const char *right);
+int bee2_ascii_ncasecmp(const char *left, const char *right, size_t count);
+
 int bee2_secret_replace(unsigned char **destination,
                         size_t *destination_length,
                         const void *source,

@@ -28,8 +28,10 @@
 #define BASH_PRGAE_MAX_IV_SIZE 60u
 #define BEE2_BIGN_MAX_WORDS 8u
 
-/* Bee2 keep() values are intentionally hidden behind an aligned fixed-size
- * store so provider contexts remain trivially copyable for dupctx(). */
+/* Bee2 state lives in aligned fixed-size storage. States copied by dupctx()
+ * must remain valid after a bytewise copy: they must not contain pointers into
+ * their own storage. Review this invariant when updating the Bee2 dependency;
+ * the keep() size checks below only establish that each state fits. */
 #define BEE2_BACKEND_STATE_SIZE 4096u
 typedef union {
     mem_align_t align;

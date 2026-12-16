@@ -21,6 +21,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - openssl_tag: openssl-3.0.0
+            openssl_commit: 89cd17a031e022211684eb7eb41190cf1910f9fa
+            compiler: gcc
           - openssl_tag: openssl-3.0.21
             openssl_commit: 51ea949dc1436e865935b47874b21a3bb31a102e
             compiler: gcc
@@ -257,7 +260,7 @@ jobs:
       - name: Run fixed, boundary and random interoperability tests
         run: |
           ctest --test-dir build-interop --output-on-failure --parallel 4 --timeout 240 \
-            -R '^(bee2_bee2evp_bign_cert_|bee2_interop_matrix_|bee2_interop_belt_|bee2_interop_bash_)' \
+            -R '^(bee2_bee2evp_bign_cert_|bee2_interop_matrix_|bee2_interop_belt_|bee2_interop_bash_|bee2_interop_cipher_status$)' \
             --output-junit interoperability-tests.xml
 
       - name: Upload interoperability report

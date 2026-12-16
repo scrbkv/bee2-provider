@@ -9,11 +9,18 @@ if(BEE2_PROVIDER_ENABLE_INTEROP)
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
 endif()
 
-add_executable(bee2_provider_algorithms provider_algorithms.c)
+add_executable(bee2_provider_algorithms provider_algorithms.c ${CMAKE_SOURCE_DIR}/src/provider_util.c)
+target_include_directories(bee2_provider_algorithms PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(bee2_provider_algorithms PRIVATE OpenSSL::Crypto)
 add_test(NAME bee2_provider_algorithms
     COMMAND bee2_provider_algorithms $<TARGET_FILE_DIR:bee2_provider>)
 set_tests_properties(bee2_provider_algorithms PROPERTIES LABELS "crypto;registration;native")
+
+add_executable(bee2_provider_oid_aliases provider_oid_aliases.c)
+target_link_libraries(bee2_provider_oid_aliases PRIVATE OpenSSL::Crypto)
+add_test(NAME bee2_provider_oid_aliases
+    COMMAND bee2_provider_oid_aliases $<TARGET_FILE_DIR:bee2_provider>)
+set_tests_properties(bee2_provider_oid_aliases PROPERTIES LABELS "registration;oid;native")
 
 add_executable(bee2_stb_kat stb_kat.c)
 target_link_libraries(bee2_stb_kat PRIVATE OpenSSL::Crypto)
@@ -326,7 +333,6 @@ endif()
 
 add_executable(bee2_bign_der_framing
     bign_der_framing.c
-    ${CMAKE_SOURCE_DIR}/src/belt_pbkdf.c
     ${CMAKE_SOURCE_DIR}/src/bign_asn1.c
     ${CMAKE_SOURCE_DIR}/src/bign_common.c
     ${CMAKE_SOURCE_DIR}/src/provider_util.c)
@@ -374,6 +380,8 @@ add_test(NAME bee2_belt_aead_stb
 set_tests_properties(bee2_belt_aead_stb PROPERTIES LABELS "stb;known_answer;belt;aead;native")
 
 add_executable(bee2_digest_oneshot digest_oneshot.c)
+target_sources(bee2_digest_oneshot PRIVATE ${CMAKE_SOURCE_DIR}/src/provider_util.c)
+target_include_directories(bee2_digest_oneshot PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(bee2_digest_oneshot PRIVATE OpenSSL::Crypto)
 add_test(NAME bee2_digest_oneshot
     COMMAND bee2_digest_oneshot $<TARGET_FILE_DIR:bee2_provider>)
@@ -425,6 +433,9 @@ if(BEE2_PROVIDER_ENABLE_INTEROP)
     if(NOT EXISTS "${BEE2_INTEROP_LEGACY_TOOL}")
         message(FATAL_ERROR "BEE2_INTEROP_LEGACY_TOOL is required when enabling interop")
     endif()
+    add_test(NAME bee2_interop_cipher_status
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/interop_cipher_status.py)
+    set_tests_properties(bee2_interop_cipher_status PROPERTIES LABELS "interop;cipher")
     add_executable(bee2_interop_cipher_tool interop_cipher_tool.c)
     target_link_libraries(bee2_interop_cipher_tool PRIVATE OpenSSL::Crypto)
     # Each algorithm is an independent CTest. One long matrix used to
@@ -504,8 +515,10 @@ add_executable(bee2_bign_stb_pbes2_contract
     bign_stb_pbes2_contract.c
     ${CMAKE_SOURCE_DIR}/src/belt_pbkdf.c
     ${CMAKE_SOURCE_DIR}/src/bign_asn1.c
+    ${CMAKE_SOURCE_DIR}/src/bign_stb_pbes2.c
     ${CMAKE_SOURCE_DIR}/src/bign_common.c
     ${CMAKE_SOURCE_DIR}/src/provider_util.c)
+target_compile_definitions(bee2_bign_stb_pbes2_contract PRIVATE BEE2_TEST_PBES2_INTERNALS)
 target_include_directories(bee2_bign_stb_pbes2_contract PRIVATE
     ${CMAKE_SOURCE_DIR}/src)
 target_include_directories(bee2_bign_stb_pbes2_contract SYSTEM PRIVATE
@@ -561,6 +574,8 @@ add_test(NAME bee2_bign_bake_crypto
 set_tests_properties(bee2_bign_bake_crypto PROPERTIES LABELS "crypto;interop;bign;bake;native")
 
 add_executable(bee2_bign_digest_algorithms bign_digest_algorithms.c)
+target_sources(bee2_bign_digest_algorithms PRIVATE ${CMAKE_SOURCE_DIR}/src/provider_util.c)
+target_include_directories(bee2_bign_digest_algorithms PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(bee2_bign_digest_algorithms PRIVATE OpenSSL::Crypto)
 add_test(NAME bee2_bign_digest_algorithms
     COMMAND bee2_bign_digest_algorithms $<TARGET_FILE_DIR:bee2_provider>)
@@ -614,6 +629,8 @@ set_tests_properties(bee2_provider_cipher_dispatch PROPERTIES
 # The public decoder object-reference transfer path must preserve the full
 # provider-native BIGN key and reject malformed references.
 add_executable(bee2_bign_decoder_export bign_decoder_export.c)
+target_sources(bee2_bign_decoder_export PRIVATE ${CMAKE_SOURCE_DIR}/src/provider_util.c)
+target_include_directories(bee2_bign_decoder_export PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(bee2_bign_decoder_export PRIVATE OpenSSL::Crypto)
 add_test(NAME bee2_bign_decoder_export
     COMMAND bee2_bign_decoder_export $<TARGET_FILE_DIR:bee2_provider>)
@@ -692,7 +709,6 @@ if(BEE2_PROVIDER_BUILD_FUZZERS)
     target_link_libraries(bee2_bign_asn1_fuzz_seed PRIVATE OpenSSL::Crypto)
     add_executable(bee2_bign_asn1_fuzz
         bign_asn1_fuzz.c
-        ${CMAKE_SOURCE_DIR}/src/belt_pbkdf.c
         ${CMAKE_SOURCE_DIR}/src/bign_asn1.c
         ${CMAKE_SOURCE_DIR}/src/bign_common.c
         ${CMAKE_SOURCE_DIR}/src/provider_util.c)

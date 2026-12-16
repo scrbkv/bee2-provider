@@ -21,7 +21,7 @@ static int check_private_only(const char *alg, size_t priv_len)
 
     ctx = EVP_PKEY_CTX_new_from_name(NULL, alg, "provider=bee2");
     if (!ctx || EVP_PKEY_fromdata_init(ctx) <= 0 ||
-        EVP_PKEY_fromdata(ctx, &key, EVP_PKEY_PRIVATE_KEY, params) <= 0 ||
+        EVP_PKEY_fromdata(ctx, &key, (EVP_PKEY_KEY_PARAMETERS | OSSL_KEYMGMT_SELECT_PRIVATE_KEY), params) <= 0 ||
         !(check = EVP_PKEY_CTX_new_from_pkey(NULL, key, "provider=bee2")) ||
         EVP_PKEY_private_check(check) != 1 ||
         EVP_PKEY_public_check(check) != 1 ||

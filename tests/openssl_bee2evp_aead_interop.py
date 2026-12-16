@@ -9,6 +9,10 @@ import subprocess
 import tempfile
 
 
+# Exit status shared with interop_cipher_tool.c.
+DECRYPT_REJECTED = 3
+
+
 def material(length: int, profile: int, salt: str) -> bytes:
     if profile == 0:
         return bytes(length)
@@ -27,9 +31,10 @@ def run(binary: Path, module_dir: str, alg: str, operation: str,
            iv.hex() if iv else "-", aad.hex() if aad else "-",
            str(src), str(dst)]
     result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
-    if (result.returncode == 0) != succeeds:
+    expected_status = 0 if succeeds else DECRYPT_REJECTED
+    if result.returncode != expected_status:
         raise RuntimeError(f"{alg}/{operation}: unexpected exit status "
-                           f"{result.returncode}\n{result.stdout}\n{result.stderr}")
+                           f"{result.returncode} (expected {expected_status})\n{result.stdout}\n{result.stderr}")
     if not succeeds and dst.exists():
         raise AssertionError(f"{alg}/{operation}: output was published after rejection")
     return dst.read_bytes() if succeeds else b""
