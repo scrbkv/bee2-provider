@@ -1,6 +1,6 @@
 /* Keep these public identifiers independent of src/bee2_oids.h.
  * BELT: STB 34.101.31 Annex B; HMAC/BRNG: STB 34.101.47 Annex A;
- * BASH: STB 34.101.77 algorithm identifiers.
+ * BASH: STB 34.101.77 algorithm identifiers; BIGN: STB 34.101.45 Annex A.
  */
 #include <openssl/evp.h>
 #include <openssl/provider.h>
@@ -59,6 +59,19 @@ int main(int argc, char **argv)
     CHECK(MAC, "belt-hmac", OID(47, 12));
     CHECK(RAND, "brng-ctr-hbelt", OID(47, 22));
     CHECK(RAND, "brng-hmac-hbelt", OID(47, 32));
+
+    CHECK(KEYMGMT, "bign-pubkey", OID(45, 2.1));
+    CHECK(KEYMGMT, "bign-256", OID(45, 3.1));
+    CHECK(KEYMGMT, "bign-384", OID(45, 3.2));
+    CHECK(KEYMGMT, "bign-512", OID(45, 3.3));
+
+    CHECK(SIGNATURE, "bign-with-hspec", OID(45, 11));
+    CHECK(SIGNATURE, "bign-with-hbelt", OID(45, 12));
+    CHECK(SIGNATURE, "bign-with-bash256", OID(45, 13));
+    CHECK(SIGNATURE, "bign-with-bash384", OID(45, 14));
+    CHECK(SIGNATURE, "bign-with-bash512", OID(45, 15));
+
+    CHECK(ASYM_CIPHER, "bign-keytransport", OID(45, 41));
 
     OSSL_PROVIDER_unload(provider);
     return ok ? 0 : 1;

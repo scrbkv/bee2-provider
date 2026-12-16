@@ -43,12 +43,22 @@ For an existing unencrypted key, use `openssl pkey -in plain.pem
 loaded. A password without an explicitly selected cipher does not enable
 encryption in stock OpenSSL.
 
-**Use PEM for encrypted private-key output from the CLI.** In OpenSSL 3.5,
-`genpkey -outform DER` can silently write an unencrypted private key even
-when a cipher and password are supplied; `pkey` rejects encryption with DER
-output. For encrypted DER use `OSSL_ENCODER` with the DER output type
-and an explicitly configured cipher, or extract the DER payload from an
-already verified `ENCRYPTED PRIVATE KEY` PEM file without decoding the key.
+**With OpenSSL 3.5, use PEM for encrypted private-key output from the CLI.**
+In [OpenSSL 3.5.10's `genpkey`](https://github.com/openssl/openssl/blob/openssl-3.5.10/apps/genpkey.c#L263-L283),
+the PEM writer receives the selected cipher and passphrase. The
+`-outform DER` branch calls `i2d_PrivateKey_bio()` without either,
+so the command can succeed and write an unencrypted `PrivateKeyInfo`
+even when encryption was requested. This is a CLI limitation, not a
+limitation of DER or of the Bee2 Provider encoder.
+`openssl pkey` in 3.5 rejects a cipher with DER output.
+
+For encrypted DER, use `OSSL_ENCODER` with DER output and set both the
+cipher and passphrase explicitly. Alternatively, extract the DER payload
+from a verified `ENCRYPTED PRIVATE KEY` PEM file without decoding the
+private key. Check that the output is `EncryptedPrivateKeyInfo`; a
+successful command or a `.der` suffix does not prove encryption.
+[OpenSSL 4.1.0's `genpkey`](https://github.com/openssl/openssl/blob/openssl-4.1.0/apps/genpkey.c#L264-L275)
+passes the cipher and passphrase to its encoder for both PEM and DER.
 
 OpenSSL 4.0 and later accept provider encoder options from the command line:
 
@@ -94,12 +104,24 @@ last complete 16-byte block and the partial block. Use EVP to control
 that boundary; aligned input can be streamed normally.
 With padding enabled, the output is PKCS#7 ciphertext rather than STB CTS.
 
-BELT-CFB, BELT-CTR, BELT-DWP, BELT-CHE, BELT-KWP and BASH-PRG-AE accept
-non-block-aligned data. BELT-KWP requires at least 16 plaintext bytes.
-BELT-BDE requires whole 16-byte blocks; BELT-SDE requires whole sectors of at
-least 32 bytes, also a multiple of 16. `EVP_CIPHER_CTX_get_updated_iv()`
-reports CBC chaining state, while CFB and CTR expose the current byte offset
-through `OSSL_CIPHER_PARAM_NUM`.
+BELT-CFB, BELT-CTR, BELT-DWP, BELT-CHE and BASH-PRG-AE accept non-block-aligned
+data. BELT-BDE requires whole 16-byte blocks.
+
+BELT-KWP and BELT-SDE each process one complete unit per operation:
+
+- **KWP:** pass the entire key material to wrap (at least 16 bytes), or the
+  entire wrapped object to unwrap (at least 32 bytes). Wrapping adds 16 bytes.
+  The input length need not be a multiple of 16.
+- **SDE:** pass one complete sector, at least 32 bytes and a multiple of 16.
+  Reinitialize the operation with the next sector's IV before processing it.
+
+Both modes support a one-shot cipher call and the ordinary EVP
+`Init → Update → Final` sequence. In the latter, pass the whole unit in one
+nonempty `Update`. A second nonempty `Update` is rejected; `Final` completes
+the operation without writing more data.
+
+`EVP_CIPHER_CTX_get_updated_iv()` reports CBC chaining state, while CFB and CTR
+expose the current byte offset through `OSSL_CIPHER_PARAM_NUM`.
 
 For one-shot BELT-DWP, BELT-CHE and BASH-PRG-AE calls, the provider
 clears any bytes written by the call if authentication fails, including

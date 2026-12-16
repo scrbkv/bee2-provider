@@ -148,7 +148,7 @@ jobs:
           # ASan metadata can retain source paths. Check the shipping module
           # in the regular build matrix rather than the instrumented binary.
           ctest --test-dir build-sanitize --output-on-failure --timeout 180 \
-            -E '^bee2_(bign_options|bign_asn1_negative|bign_codec_roundtrip)$' \
+            -E '^bee2_(bign_options|bign_codec_roundtrip)$' \
             -LE '^(cli|packaging)$' --output-junit sanitizer-tests.xml
 
       - name: Upload sanitizer test report

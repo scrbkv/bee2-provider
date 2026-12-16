@@ -7,6 +7,7 @@
 #include <openssl/provider.h>
 #include <openssl/crypto.h>
 #include <stdio.h>
+#include <string.h>
 
 static int save(EVP_PKEY *key, const char *dir, const char *filename,
                 unsigned char selector, const char *format,
@@ -55,10 +56,55 @@ end:
     return ok;
 }
 
+static EVP_PKEY *generate(const char *algorithm, char *encoding)
+{
+    OSSL_PARAM params[2];
+    EVP_PKEY_CTX *gen = EVP_PKEY_CTX_new_from_name(NULL, algorithm, "provider=bee2");
+    EVP_PKEY *key = NULL;
+
+    if (encoding) {
+        params[0] = OSSL_PARAM_construct_utf8_string(OSSL_PKEY_PARAM_EC_ENCODING,
+                                                    encoding, strlen(encoding) + 1);
+        params[1] = OSSL_PARAM_construct_end();
+    }
+    if (!gen || EVP_PKEY_keygen_init(gen) <= 0 ||
+        (encoding && EVP_PKEY_CTX_set_params(gen, params) <= 0) ||
+        EVP_PKEY_keygen(gen, &key) <= 0) {
+        EVP_PKEY_free(key);
+        key = NULL;
+        fprintf(stderr, "Failed to generate BIGN ASN.1 seed key: %s\n", algorithm);
+        ERR_print_errors_fp(stderr);
+    }
+    EVP_PKEY_CTX_free(gen);
+    return key;
+}
+
+static int save_der_pair(const char *dir, const char *algorithm, char *encoding)
+{
+    char private_file[64], public_file[64];
+    EVP_PKEY *key;
+    int ok;
+
+    if (snprintf(private_file, sizeof(private_file), "%s-%s-private.der",
+                 algorithm, encoding) >= (int)sizeof(private_file) ||
+        snprintf(public_file, sizeof(public_file), "%s-%s-public.der",
+                 algorithm, encoding) >= (int)sizeof(public_file))
+        return 0;
+
+    key = generate(algorithm, encoding);
+    ok = key && save(key, dir, private_file, 0, "DER", "PrivateKeyInfo",
+                     EVP_PKEY_KEYPAIR, 0) &&
+                save(key, dir, public_file, 1, "DER", "SubjectPublicKeyInfo",
+                     EVP_PKEY_PUBLIC_KEY, 0);
+    EVP_PKEY_free(key);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     OSSL_PROVIDER *def = NULL, *bee2 = NULL;
-    EVP_PKEY_CTX *gen = NULL;
+    char named[] = OSSL_PKEY_EC_ENCODING_GROUP;
+    char explicit[] = OSSL_PKEY_EC_ENCODING_EXPLICIT;
     EVP_PKEY *key = NULL;
     int ok = 0;
 
@@ -66,9 +112,10 @@ int main(int argc, char **argv)
         return 2;
     def = OSSL_PROVIDER_load(NULL, "default");
     bee2 = OSSL_PROVIDER_load(NULL, "bee2_provider");
-    gen = EVP_PKEY_CTX_new_from_name(NULL, "bign-256", "provider=bee2");
-    if (!def || !bee2 || !gen ||
-        EVP_PKEY_keygen_init(gen) <= 0 || EVP_PKEY_keygen(gen, &key) <= 0 ||
+    if (!def || !bee2)
+        goto end;
+    key = generate("bign-256", NULL);
+    if (!key ||
         !save(key, argv[2], "private.der", 0, "DER", "PrivateKeyInfo",
               EVP_PKEY_KEYPAIR, 0) ||
         !save(key, argv[2], "public.der", 1, "DER", "SubjectPublicKeyInfo",
@@ -76,12 +123,15 @@ int main(int argc, char **argv)
         !save(key, argv[2], "encrypted.der", 2, "DER", "PrivateKeyInfo",
               EVP_PKEY_KEYPAIR, 1) ||
         !save(key, argv[2], "private.pem", 3, "PEM", "PrivateKeyInfo",
-              EVP_PKEY_KEYPAIR, 0))
+              EVP_PKEY_KEYPAIR, 0) ||
+        !save_der_pair(argv[2], "bign-384", named) ||
+        !save_der_pair(argv[2], "bign-384", explicit) ||
+        !save_der_pair(argv[2], "bign-512", named) ||
+        !save_der_pair(argv[2], "bign-512", explicit))
         goto end;
     ok = 1;
 end:
     EVP_PKEY_free(key);
-    EVP_PKEY_CTX_free(gen);
     OSSL_PROVIDER_unload(bee2);
     OSSL_PROVIDER_unload(def);
     if (!ok)
