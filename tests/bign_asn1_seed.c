@@ -7,6 +7,7 @@
 #include <openssl/provider.h>
 #include <openssl/crypto.h>
 #include <stdio.h>
+#include <string.h>
 
 static int save(EVP_PKEY *key, const char *dir, const char *filename,
                 unsigned char selector, const char *format,
@@ -57,18 +58,21 @@ end:
 
 static EVP_PKEY *generate(const char *algorithm, char *encoding)
 {
-    OSSL_PARAM params[] = {
-        OSSL_PARAM_utf8_string(OSSL_PKEY_PARAM_EC_ENCODING, encoding, 0),
-        OSSL_PARAM_END
-    };
+    OSSL_PARAM params[2];
     EVP_PKEY_CTX *gen = EVP_PKEY_CTX_new_from_name(NULL, algorithm, "provider=bee2");
     EVP_PKEY *key = NULL;
 
+    if (encoding) {
+        params[0] = OSSL_PARAM_construct_utf8_string(OSSL_PKEY_PARAM_EC_ENCODING,
+                                                    encoding, strlen(encoding) + 1);
+        params[1] = OSSL_PARAM_construct_end();
+    }
     if (!gen || EVP_PKEY_keygen_init(gen) <= 0 ||
         (encoding && EVP_PKEY_CTX_set_params(gen, params) <= 0) ||
         EVP_PKEY_keygen(gen, &key) <= 0) {
         EVP_PKEY_free(key);
         key = NULL;
+        fprintf(stderr, "Failed to generate BIGN ASN.1 seed key: %s\n", algorithm);
         ERR_print_errors_fp(stderr);
     }
     EVP_PKEY_CTX_free(gen);
