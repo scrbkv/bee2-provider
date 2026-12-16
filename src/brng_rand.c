@@ -352,34 +352,22 @@ static int brng_verify_zeroization(void *vctx) {
            memIsZero(c->ctr_block, sizeof(c->ctr_block));
 }
 
-const OSSL_DISPATCH bee2_brng_ctr_hbelt_functions[] = {
-    {OSSL_FUNC_RAND_NEWCTX, (void (*)(void))brng_ctr_newctx},
-    {OSSL_FUNC_RAND_FREECTX, (void (*)(void))brng_freectx},
-    {OSSL_FUNC_RAND_INSTANTIATE, (void (*)(void))brng_instantiate},
-    {OSSL_FUNC_RAND_UNINSTANTIATE, (void (*)(void))brng_uninstantiate},
-    {OSSL_FUNC_RAND_GENERATE, (void (*)(void))brng_generate},
-    {OSSL_FUNC_RAND_RESEED, (void (*)(void))brng_reseed},
-    {OSSL_FUNC_RAND_GET_PARAMS, (void (*)(void))brng_get_params},
-    {OSSL_FUNC_RAND_GETTABLE_PARAMS, (void (*)(void))brng_gettable_params_callback},
-    {OSSL_FUNC_RAND_GET_CTX_PARAMS, (void (*)(void))brng_get_ctx_params},
-    {OSSL_FUNC_RAND_GETTABLE_CTX_PARAMS, (void (*)(void))brng_gettable_ctx_params_callback},
-    {OSSL_FUNC_RAND_SET_CTX_PARAMS, (void (*)(void))brng_set_ctx_params},
-    {OSSL_FUNC_RAND_SETTABLE_CTX_PARAMS, (void (*)(void))brng_settable_ctx_params_callback},
-    {OSSL_FUNC_RAND_VERIFY_ZEROIZATION, (void (*)(void))brng_verify_zeroization},
-    {0, NULL}};
+#define BRNG_DISPATCH(MODE) \
+    const OSSL_DISPATCH bee2_brng_##MODE##_hbelt_functions[] = { \
+        {OSSL_FUNC_RAND_NEWCTX, (void (*)(void))brng_##MODE##_newctx}, \
+        {OSSL_FUNC_RAND_FREECTX, (void (*)(void))brng_freectx}, \
+        {OSSL_FUNC_RAND_INSTANTIATE, (void (*)(void))brng_instantiate}, \
+        {OSSL_FUNC_RAND_UNINSTANTIATE, (void (*)(void))brng_uninstantiate}, \
+        {OSSL_FUNC_RAND_GENERATE, (void (*)(void))brng_generate}, \
+        {OSSL_FUNC_RAND_RESEED, (void (*)(void))brng_reseed}, \
+        {OSSL_FUNC_RAND_GET_PARAMS, (void (*)(void))brng_get_params}, \
+        {OSSL_FUNC_RAND_GETTABLE_PARAMS, (void (*)(void))brng_gettable_params_callback}, \
+        {OSSL_FUNC_RAND_GET_CTX_PARAMS, (void (*)(void))brng_get_ctx_params}, \
+        {OSSL_FUNC_RAND_GETTABLE_CTX_PARAMS, (void (*)(void))brng_gettable_ctx_params_callback}, \
+        {OSSL_FUNC_RAND_SET_CTX_PARAMS, (void (*)(void))brng_set_ctx_params}, \
+        {OSSL_FUNC_RAND_SETTABLE_CTX_PARAMS, (void (*)(void))brng_settable_ctx_params_callback}, \
+        {OSSL_FUNC_RAND_VERIFY_ZEROIZATION, (void (*)(void))brng_verify_zeroization}, \
+        {0, NULL}}
 
-const OSSL_DISPATCH bee2_brng_hmac_hbelt_functions[] = {
-    {OSSL_FUNC_RAND_NEWCTX, (void (*)(void))brng_hmac_newctx},
-    {OSSL_FUNC_RAND_FREECTX, (void (*)(void))brng_freectx},
-    {OSSL_FUNC_RAND_INSTANTIATE, (void (*)(void))brng_instantiate},
-    {OSSL_FUNC_RAND_UNINSTANTIATE, (void (*)(void))brng_uninstantiate},
-    {OSSL_FUNC_RAND_GENERATE, (void (*)(void))brng_generate},
-    {OSSL_FUNC_RAND_RESEED, (void (*)(void))brng_reseed},
-    {OSSL_FUNC_RAND_GET_PARAMS, (void (*)(void))brng_get_params},
-    {OSSL_FUNC_RAND_GETTABLE_PARAMS, (void (*)(void))brng_gettable_params_callback},
-    {OSSL_FUNC_RAND_GET_CTX_PARAMS, (void (*)(void))brng_get_ctx_params},
-    {OSSL_FUNC_RAND_GETTABLE_CTX_PARAMS, (void (*)(void))brng_gettable_ctx_params_callback},
-    {OSSL_FUNC_RAND_SET_CTX_PARAMS, (void (*)(void))brng_set_ctx_params},
-    {OSSL_FUNC_RAND_SETTABLE_CTX_PARAMS, (void (*)(void))brng_settable_ctx_params_callback},
-    {OSSL_FUNC_RAND_VERIFY_ZEROIZATION, (void (*)(void))brng_verify_zeroization},
-    {0, NULL}};
+BRNG_DISPATCH(ctr);
+BRNG_DISPATCH(hmac);
