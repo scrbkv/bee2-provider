@@ -23,6 +23,7 @@
  *   DWP  1.2.112.0.2.0.34.101.31.63
  */
 
+#include "aead_util.h"
 #include "bee2_backend.h"
 #include "provider.h"
 #include "provider_util.h"
@@ -247,23 +248,8 @@ static int belt_aead_cipher(void *vctx,
                             size_t outsize,
                             const unsigned char *in,
                             size_t inl) {
-    size_t upd = 0, fin = 0;
-
-    if (outl == NULL)
-        return 0;
-    *outl = 0;
-    if ((inl != 0 && out == NULL) ||
-        !belt_aead_update(vctx, out, &upd, outsize, in, inl))
-        return 0;
-    if (!belt_aead_final(vctx, out != NULL ? out + upd : NULL,
-                         &fin, outsize - upd)) {
-        /* Do not leave unauthenticated output from a one-shot operation. */
-        if (upd != 0)
-            OPENSSL_cleanse(out, upd);
-        return 0;
-    }
-    *outl = upd + fin;
-    return 1;
+    return bee2_aead_cipher(vctx, out, outl, outsize, in, inl,
+                            belt_aead_update, belt_aead_final);
 }
 
 static const OSSL_PARAM bee2_aead_ctx_gettable[] = {

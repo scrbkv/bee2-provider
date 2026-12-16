@@ -38,12 +38,7 @@ static void belt_sde_freectx(void *vctx) {
 }
 
 static void *belt_sde_dupctx(void *vctx) {
-    bee2_belt_sde_ctx_t *src = vctx;
-    bee2_belt_sde_ctx_t *dst = OPENSSL_malloc(sizeof(*dst));
-    if (!dst)
-        return NULL;
-    memcpy(dst, src, sizeof(*dst));
-    return dst;
+    return OPENSSL_memdup(vctx, sizeof(bee2_belt_sde_ctx_t));
 }
 
 static int belt_sde_set_ctx_params(void *vctx, const OSSL_PARAM params[]);

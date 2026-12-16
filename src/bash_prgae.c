@@ -24,6 +24,7 @@
  *            → set_ctx_params(AEAD_TAG) → final
  */
 
+#include "aead_util.h"
 #include "bee2_backend.h"
 #include "provider.h"
 #include "provider_util.h"
@@ -255,30 +256,14 @@ static int bash_prgae_final(void *vctx, unsigned char *out, size_t *outl, size_t
     return 1;
 }
 
-/* One-shot */
 static int bash_prgae_cipher(void *vctx,
                              unsigned char *out,
                              size_t *outl,
                              size_t outsize,
                              const unsigned char *in,
                              size_t inl) {
-    size_t upd = 0, fin = 0;
-
-    if (outl == NULL)
-        return 0;
-    *outl = 0;
-    if ((inl != 0 && out == NULL) ||
-        !bash_prgae_update(vctx, out, &upd, outsize, in, inl))
-        return 0;
-    if (!bash_prgae_final(vctx, out != NULL ? out + upd : NULL,
-                          &fin, outsize - upd)) {
-        /* Do not leave unauthenticated output from a one-shot operation. */
-        if (upd != 0)
-            OPENSSL_cleanse(out, upd);
-        return 0;
-    }
-    *outl = upd + fin;
-    return 1;
+    return bee2_aead_cipher(vctx, out, outl, outsize, in, inl,
+                            bash_prgae_update, bash_prgae_final);
 }
 
 static const OSSL_PARAM bee2_bash_prgae_gettable_params[] = {

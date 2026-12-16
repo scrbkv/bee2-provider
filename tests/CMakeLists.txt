@@ -2,7 +2,11 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     add_compile_options(-Wall -Wextra -Werror)
 endif()
 
-find_program(BEE2_OPENSSL_EXECUTABLE NAMES openssl REQUIRED)
+find_program(BEE2_OPENSSL_EXECUTABLE NAMES openssl
+    HINTS "${OPENSSL_ROOT_DIR}"
+    PATH_SUFFIXES bin
+    REQUIRED
+)
 
 option(BEE2_PROVIDER_ENABLE_INTEROP "Register bee2evp engine interoperability tests" OFF)
 if(BEE2_PROVIDER_ENABLE_INTEROP)

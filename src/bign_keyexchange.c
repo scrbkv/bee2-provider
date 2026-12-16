@@ -113,20 +113,17 @@ bign_keyexchange_derive(void *vctx, unsigned char *secret, size_t *secret_len, s
         unsigned char raw_secret[BEE2_BIGN_MAX_WORDS * 8];
         unsigned char derived[BEE2_BAKE_KDF_SIZE];
         size_t raw_len = bee2_bign_priv_len(ctx->local_key->variant);
-        int ok = 0;
+        int ok;
 
         OPENSSL_cleanse(raw_secret, sizeof(raw_secret));
         OPENSSL_cleanse(derived, sizeof(derived));
-        if (!bign_keyexchange_derive_raw(ctx, raw_secret, raw_len))
-            goto cleanup;
-        if (bakeKDF(derived, raw_secret, raw_len, ctx->ukm, ctx->ukm_len, (size_t)ctx->kdf_num) !=
-            ERR_OK)
-            goto cleanup;
-        memcpy(secret, derived, result_len);
-        *secret_len = result_len;
-        ok = 1;
-
-    cleanup:
+        ok = bign_keyexchange_derive_raw(ctx, raw_secret, raw_len) &&
+             bakeKDF(derived, raw_secret, raw_len, ctx->ukm, ctx->ukm_len,
+                     (size_t)ctx->kdf_num) == ERR_OK;
+        if (ok) {
+            memcpy(secret, derived, result_len);
+            *secret_len = result_len;
+        }
         bee2_bign_cleanse(derived, sizeof(derived));
         bee2_bign_cleanse(raw_secret, sizeof(raw_secret));
         return ok;
@@ -147,13 +144,7 @@ static const OSSL_PARAM bee2_bign_keyexchange_ctx_params[] = {
     OSSL_PARAM_uint64(BEE2_EXCHANGE_PARAM_KDF_NUM, NULL),
     OSSL_PARAM_END};
 
-static const OSSL_PARAM *bign_keyexchange_settable_ctx_params(void *vctx, void *provctx) {
-    (void)vctx;
-    (void)provctx;
-    return bee2_bign_keyexchange_ctx_params;
-}
-
-static const OSSL_PARAM *bign_keyexchange_gettable_ctx_params(void *vctx, void *provctx) {
+static const OSSL_PARAM *bign_keyexchange_ctx_params_fn(void *vctx, void *provctx) {
     (void)vctx;
     (void)provctx;
     return bee2_bign_keyexchange_ctx_params;
@@ -245,7 +236,7 @@ const OSSL_DISPATCH bee2_bign_keyexchange_functions[] = {
     {OSSL_FUNC_KEYEXCH_FREECTX, (void (*)(void))bign_keyexchange_freectx},
     {OSSL_FUNC_KEYEXCH_DUPCTX, (void (*)(void))bign_keyexchange_dupctx},
     {OSSL_FUNC_KEYEXCH_SET_CTX_PARAMS, (void (*)(void))bign_keyexchange_set_ctx_params},
-    {OSSL_FUNC_KEYEXCH_SETTABLE_CTX_PARAMS, (void (*)(void))bign_keyexchange_settable_ctx_params},
+    {OSSL_FUNC_KEYEXCH_SETTABLE_CTX_PARAMS, (void (*)(void))bign_keyexchange_ctx_params_fn},
     {OSSL_FUNC_KEYEXCH_GET_CTX_PARAMS, (void (*)(void))bign_keyexchange_get_ctx_params},
-    {OSSL_FUNC_KEYEXCH_GETTABLE_CTX_PARAMS, (void (*)(void))bign_keyexchange_gettable_ctx_params},
+    {OSSL_FUNC_KEYEXCH_GETTABLE_CTX_PARAMS, (void (*)(void))bign_keyexchange_ctx_params_fn},
     {0, NULL}};

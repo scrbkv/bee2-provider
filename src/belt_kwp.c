@@ -71,12 +71,7 @@ static void belt_kwp_freectx(void *vctx) {
 }
 
 static void *belt_kwp_dupctx(void *vctx) {
-    bee2_belt_kwp_ctx_t *src = vctx;
-    bee2_belt_kwp_ctx_t *dst = OPENSSL_malloc(sizeof(*dst));
-    if (!dst)
-        return NULL;
-    memcpy(dst, src, sizeof(*dst));
-    return dst;
+    return OPENSSL_memdup(vctx, sizeof(bee2_belt_kwp_ctx_t));
 }
 
 static int belt_kwp_set_ctx_params(void *vctx, const OSSL_PARAM params[]);
@@ -147,20 +142,20 @@ static int belt_kwp_update(void *vctx,
         if (inl < BELT_BLOCK_SIZE || inl > SIZE_MAX - BELT_KWP_HDR_SIZE)
             return 0;
         result_len = inl + BELT_KWP_HDR_SIZE;
-        if (outsize < result_len)
-            return 0;
-        if (beltKWPWrap(out, in, inl, c->hdr, c->key, BELT_KEY_SIZE) != ERR_OK)
-            return 0;
     } else {
-        if (inl < 2u * BELT_BLOCK_SIZE)
+        if (inl < BELT_BLOCK_SIZE + BELT_KWP_HDR_SIZE)
             return 0;
         result_len = inl - BELT_KWP_HDR_SIZE;
-        if (outsize < result_len)
+    }
+    if (outsize < result_len)
+        return 0;
+
+    if (c->enc) {
+        if (beltKWPWrap(out, in, inl, c->hdr, c->key, BELT_KEY_SIZE) != ERR_OK)
             return 0;
-        if (beltKWPUnwrap(out, in, inl, c->hdr, c->key, BELT_KEY_SIZE) != ERR_OK) {
-            OPENSSL_cleanse(out, result_len);
-            return 0;
-        }
+    } else if (beltKWPUnwrap(out, in, inl, c->hdr, c->key, BELT_KEY_SIZE) != ERR_OK) {
+        OPENSSL_cleanse(out, result_len);
+        return 0;
     }
 
     c->processed = 1;
