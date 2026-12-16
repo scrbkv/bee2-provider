@@ -154,19 +154,7 @@ belt_ctr_crypt_bytes(belt_ctr_ctx_t *c, const void *in, size_t n, void *out) {
 typedef bee2_belt_mode_ctx_t belt_che_ctx_t;
 typedef bee2_belt_mode_ctx_t belt_dwp_ctx_t;
 #define BELT_AEAD_ADAPTER(PFX, CAMEL) \
-    static inline void PFX##_restart(PFX##_ctx_t *c) { \
-        if (c->key_set && c->iv_set) \
-            CAMEL##Refresh(&c->state, c->iv); \
-    } \
-    static inline void PFX##_set_key(PFX##_ctx_t *c, const void *key, size_t key_len) { \
-        bee2_belt_mode_store_key(c, key, key_len); \
-        CAMEL##Start(&c->state, c->key, 32, NULL); \
-    } \
-    static inline void PFX##_set_iv(PFX##_ctx_t *c, const void *iv, size_t iv_len) { \
-        (void)iv_len; \
-        memcpy(c->iv, iv, 16); \
-        c->iv_set = 1; \
-    } \
+    BELT_IV_STATE(PFX, CAMEL) \
     static inline void PFX##_update_ad(PFX##_ctx_t *c, const void *in, size_t n) { \
         CAMEL##StepI(in, n, &c->state); \
     } \
