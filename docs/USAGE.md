@@ -104,12 +104,24 @@ last complete 16-byte block and the partial block. Use EVP to control
 that boundary; aligned input can be streamed normally.
 With padding enabled, the output is PKCS#7 ciphertext rather than STB CTS.
 
-BELT-CFB, BELT-CTR, BELT-DWP, BELT-CHE, BELT-KWP and BASH-PRG-AE accept
-non-block-aligned data. BELT-KWP requires at least 16 plaintext bytes.
-BELT-BDE requires whole 16-byte blocks; BELT-SDE requires whole sectors of at
-least 32 bytes, also a multiple of 16. `EVP_CIPHER_CTX_get_updated_iv()`
-reports CBC chaining state, while CFB and CTR expose the current byte offset
-through `OSSL_CIPHER_PARAM_NUM`.
+BELT-CFB, BELT-CTR, BELT-DWP, BELT-CHE and BASH-PRG-AE accept non-block-aligned
+data. BELT-BDE requires whole 16-byte blocks.
+
+BELT-KWP and BELT-SDE each process one complete unit per operation:
+
+- **KWP:** pass the entire key material to wrap (at least 16 bytes), or the
+  entire wrapped object to unwrap (at least 32 bytes). Wrapping adds 16 bytes.
+  The input length need not be a multiple of 16.
+- **SDE:** pass one complete sector, at least 32 bytes and a multiple of 16.
+  Reinitialize the operation with the next sector's IV before processing it.
+
+Both modes support a one-shot cipher call and the ordinary EVP
+`Init → Update → Final` sequence. In the latter, pass the whole unit in one
+nonempty `Update`. A second nonempty `Update` is rejected; `Final` completes
+the operation without writing more data.
+
+`EVP_CIPHER_CTX_get_updated_iv()` reports CBC chaining state, while CFB and CTR
+expose the current byte offset through `OSSL_CIPHER_PARAM_NUM`.
 
 For one-shot BELT-DWP, BELT-CHE and BASH-PRG-AE calls, the provider
 clears any bytes written by the call if authentication fails, including
