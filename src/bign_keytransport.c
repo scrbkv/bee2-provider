@@ -103,7 +103,6 @@ static int bign_keytransport_encrypt(void *vctx,
     bee2_bign_keytransport_ctx_t *ctx = vctx;
     bee2_bign_rng_t rng = {0};
     size_t need;
-    int ok = 0;
     if (!ctx->encrypt || !ctx->key || !outlen || !in || inlen < 16)
         return 0;
     need = bee2_bign_priv_len(ctx->key->variant) + 16u;
@@ -119,15 +118,12 @@ static int bign_keytransport_encrypt(void *vctx,
     rng.libctx = ctx->libctx;
     rng.strength = ctx->key->variant->security_bits;
     if (!bee2_bign_key_wrap(ctx->key->variant, out, in, inlen,
-                            ctx->header, ctx->key->pub, &rng) || rng.failed)
-        goto cleanup;
-    *outlen = need;
-    ok = 1;
-
-cleanup:
-    if (!ok)
+                           ctx->header, ctx->key->pub, &rng) || rng.failed) {
         bee2_bign_cleanse(out, need);
-    return ok;
+        return 0;
+    }
+    *outlen = need;
+    return 1;
 }
 
 static int bign_keytransport_decrypt(void *vctx,
@@ -139,7 +135,6 @@ static int bign_keytransport_decrypt(void *vctx,
     bee2_bign_keytransport_ctx_t *ctx = vctx;
     size_t overhead;
     size_t need;
-    int ok = 0;
     if (ctx->encrypt || !ctx->key || !outlen || !in)
         return 0;
     overhead = bee2_bign_priv_len(ctx->key->variant) + 16u;
@@ -153,15 +148,12 @@ static int bign_keytransport_decrypt(void *vctx,
     if (outsize < need)
         return 0;
     if (!bee2_bign_key_unwrap(ctx->key->variant, out, in, inlen,
-                              ctx->header, ctx->key->priv))
-        goto cleanup;
-    *outlen = need;
-    ok = 1;
-
-cleanup:
-    if (!ok)
+                             ctx->header, ctx->key->priv)) {
         bee2_bign_cleanse(out, need);
-    return ok;
+        return 0;
+    }
+    *outlen = need;
+    return 1;
 }
 
 const OSSL_DISPATCH bee2_bign_keytransport_functions[] = {
