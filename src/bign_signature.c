@@ -404,18 +404,6 @@ static int bign_sig_reset_mdctx(bee2_bign_sig_ctx_t *ctx) {
     return EVP_DigestInit_ex2(ctx->mdctx, ctx->md, NULL);
 }
 
-static int bign_sig_begin(bee2_bign_sig_ctx_t *ctx, const char *mdname,
-                          void *vkey, const OSSL_PARAM params[],
-                          int for_sign, int digest_operation);
-
-static int bign_sig_digest_init_common(bee2_bign_sig_ctx_t *ctx,
-                                       const char *mdname,
-                                       void *vkey,
-                                       const OSSL_PARAM params[],
-                                       int for_sign) {
-    return bign_sig_begin(ctx, mdname, vkey, params, for_sign, 1);
-}
-
 static void *bign_sig_newctx_common(void *provctx,
                                     const bee2_bign_variant_t *variant,
                                      const char *fixed_digest,
@@ -462,8 +450,16 @@ static void bign_sig_freectx(void *vctx) {
     OPENSSL_clear_free(ctx, sizeof(*ctx));
 }
 
-/* Duplication is needed only when OpenSSL explicitly copies an EVP context.
- * The hash state belongs to EVP, while a BIGN sign itself is a single Bee2 call. */
+static EVP_MD_CTX *bign_sig_copy_mdctx(const EVP_MD_CTX *src) {
+    EVP_MD_CTX *copy = EVP_MD_CTX_new();
+
+    if (copy && !EVP_MD_CTX_copy_ex(copy, src)) {
+        EVP_MD_CTX_free(copy);
+        return NULL;
+    }
+    return copy;
+}
+
 static void *bign_sig_dupctx(void *vctx) {
     const bee2_bign_sig_ctx_t *src = vctx;
     bee2_bign_sig_ctx_t *dst = OPENSSL_memdup(src, sizeof(*src));
@@ -478,8 +474,8 @@ static void *bign_sig_dupctx(void *vctx) {
         dst->md = src->md;
     }
     if (src->mdctx) {
-        dst->mdctx = EVP_MD_CTX_new();
-        if (!dst->mdctx || !EVP_MD_CTX_copy_ex(dst->mdctx, src->mdctx))
+        dst->mdctx = bign_sig_copy_mdctx(src->mdctx);
+        if (!dst->mdctx)
             goto err;
     }
     return dst;
@@ -565,12 +561,12 @@ static int bign_sig_verify(
 
 static int
 bign_sig_digest_sign_init(void *vctx, const char *mdname, void *vkey, const OSSL_PARAM params[]) {
-    return bign_sig_digest_init_common(vctx, mdname, vkey, params, 1);
+    return bign_sig_begin(vctx, mdname, vkey, params, 1, 1);
 }
 
 static int
 bign_sig_digest_verify_init(void *vctx, const char *mdname, void *vkey, const OSSL_PARAM params[]) {
-    return bign_sig_digest_init_common(vctx, mdname, vkey, params, 0);
+    return bign_sig_begin(vctx, mdname, vkey, params, 0, 1);
 }
 
 static int bign_sig_digest_update(void *vctx, const unsigned char *data,
@@ -597,16 +593,19 @@ static int bign_sig_digest_verify_update(void *vctx, const unsigned char *data, 
     return bign_sig_digest_update(vctx, data, datalen, BEE2_BIGN_SIG_VERIFY);
 }
 
-/* DigestFinal must not modify the saved state: callers can repeat Final. */
-static int bign_sig_digest_final_hash(const EVP_MD_CTX *ctx,
+/* Finalize a copy so callers can repeat DigestFinal. */
+static int bign_sig_digest_final_hash(const bee2_bign_sig_ctx_t *ctx,
                                       unsigned char out[EVP_MAX_MD_SIZE],
                                       unsigned int *out_len) {
-    EVP_MD_CTX *tmp = EVP_MD_CTX_new();
-    int ok = tmp != NULL;
+    EVP_MD_CTX *copy;
+    int ok;
 
-    if (ok)
-        ok = EVP_MD_CTX_copy_ex(tmp, ctx) && EVP_DigestFinal_ex(tmp, out, out_len);
-    EVP_MD_CTX_free(tmp);
+    if (!ctx->mdctx)
+        return EVP_Digest("", 0, out, out_len, ctx->md, NULL);
+
+    copy = bign_sig_copy_mdctx(ctx->mdctx);
+    ok = copy != NULL && EVP_DigestFinal_ex(copy, out, out_len);
+    EVP_MD_CTX_free(copy);
     return ok;
 }
 
@@ -623,8 +622,7 @@ bign_sig_digest_sign_final(void *vctx, unsigned char *sig, size_t *siglen, size_
         *siglen = bee2_bign_sig_len(ctx->variant);
         return 1;
     }
-    ok = ctx->mdctx ? bign_sig_digest_final_hash(ctx->mdctx, md_buf, &md_len) :
-                      EVP_Digest("", 0, md_buf, &md_len, ctx->md, NULL);
+    ok = bign_sig_digest_final_hash(ctx, md_buf, &md_len);
     if (ok)
         ok = bign_sig_sign_hash(ctx, sig, siglen, sigsize, md_buf, (size_t)md_len);
     bee2_bign_cleanse(md_buf, sizeof(md_buf));
@@ -639,8 +637,7 @@ static int bign_sig_digest_verify_final(void *vctx, const unsigned char *sig, si
 
     if (ctx->mode != BEE2_BIGN_SIG_VERIFY)
         return 0;
-    ok = ctx->mdctx ? bign_sig_digest_final_hash(ctx->mdctx, md_buf, &md_len) :
-                      EVP_Digest("", 0, md_buf, &md_len, ctx->md, NULL);
+    ok = bign_sig_digest_final_hash(ctx, md_buf, &md_len);
     if (ok)
         ok = bign_sig_verify_hash(ctx, sig, siglen, md_buf, (size_t)md_len);
     bee2_bign_cleanse(md_buf, sizeof(md_buf));
@@ -781,8 +778,6 @@ static const OSSL_PARAM *bign_sig_settable_ctx_params(void *vctx, void *provctx)
 static int bign_sig_get_ctx_params(void *vctx, OSSL_PARAM params[]) {
     bee2_bign_sig_ctx_t *ctx = vctx;
     OSSL_PARAM *p;
-
-
 
     p = OSSL_PARAM_locate(params, OSSL_SIGNATURE_PARAM_ALGORITHM_ID);
     if (p) {
