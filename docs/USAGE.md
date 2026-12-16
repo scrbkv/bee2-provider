@@ -43,12 +43,22 @@ For an existing unencrypted key, use `openssl pkey -in plain.pem
 loaded. A password without an explicitly selected cipher does not enable
 encryption in stock OpenSSL.
 
-**Use PEM for encrypted private-key output from the CLI.** In OpenSSL 3.5,
-`genpkey -outform DER` can silently write an unencrypted private key even
-when a cipher and password are supplied; `pkey` rejects encryption with DER
-output. For encrypted DER use `OSSL_ENCODER` with the DER output type
-and an explicitly configured cipher, or extract the DER payload from an
-already verified `ENCRYPTED PRIVATE KEY` PEM file without decoding the key.
+**With OpenSSL 3.5, use PEM for encrypted private-key output from the CLI.**
+In [OpenSSL 3.5.10's `genpkey`](https://github.com/openssl/openssl/blob/openssl-3.5.10/apps/genpkey.c#L263-L283),
+the PEM writer receives the selected cipher and passphrase. The
+`-outform DER` branch calls `i2d_PrivateKey_bio()` without either,
+so the command can succeed and write an unencrypted `PrivateKeyInfo`
+even when encryption was requested. This is a CLI limitation, not a
+limitation of DER or of the Bee2 Provider encoder.
+`openssl pkey` in 3.5 rejects a cipher with DER output.
+
+For encrypted DER, use `OSSL_ENCODER` with DER output and set both the
+cipher and passphrase explicitly. Alternatively, extract the DER payload
+from a verified `ENCRYPTED PRIVATE KEY` PEM file without decoding the
+private key. Check that the output is `EncryptedPrivateKeyInfo`; a
+successful command or a `.der` suffix does not prove encryption.
+[OpenSSL 4.1.0's `genpkey`](https://github.com/openssl/openssl/blob/openssl-4.1.0/apps/genpkey.c#L264-L275)
+passes the cipher and passphrase to its encoder for both PEM and DER.
 
 OpenSSL 4.0 and later accept provider encoder options from the command line:
 
