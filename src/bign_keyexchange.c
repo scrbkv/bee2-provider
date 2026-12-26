@@ -14,7 +14,9 @@
 
 typedef struct {
     bee2_bign_key_t *local_key;
-    bee2_bign_key_t *peer_key;
+    /* OpenSSL 3.0.0 may release the peer immediately after set_peer. */
+    unsigned char peer_pub[BEE2_BIGN_MAX_WORDS * 16];
+    int has_peer;
     unsigned char *ukm;
     size_t ukm_len;
     size_t kdf_output_len;
@@ -60,12 +62,17 @@ static void *bign_keyexchange_dupctx(void *vctx) {
 
 static int bign_keyexchange_set_ctx_params(void *vctx, const OSSL_PARAM params[]);
 
+static void bign_keyexchange_clear_peer(bee2_bign_keyexchange_ctx_t *ctx) {
+    ctx->has_peer = 0;
+    OPENSSL_cleanse(ctx->peer_pub, sizeof(ctx->peer_pub));
+}
+
 static int bign_keyexchange_init(void *vctx, void *vkey, const OSSL_PARAM params[]) {
     bee2_bign_keyexchange_ctx_t *ctx = vctx;
     bee2_bign_key_t *key = vkey;
 
     ctx->local_key = NULL;
-    ctx->peer_key = NULL;
+    bign_keyexchange_clear_peer(ctx);
     if (!key || !key->variant || !key->has_priv ||
         !bign_keyexchange_set_ctx_params(ctx, params))
         return 0;
@@ -76,12 +83,17 @@ static int bign_keyexchange_init(void *vctx, void *vkey, const OSSL_PARAM params
 static int bign_keyexchange_set_peer(void *vctx, void *vkey) {
     bee2_bign_keyexchange_ctx_t *ctx = vctx;
     bee2_bign_key_t *peer = vkey;
+    size_t pub_len;
 
-    ctx->peer_key = NULL;
+    bign_keyexchange_clear_peer(ctx);
     if (!ctx->local_key || !peer || !peer->variant || !peer->has_pub ||
         peer->variant != ctx->local_key->variant || !bee2_bign_key_validate_public(peer))
         return 0;
-    ctx->peer_key = peer;
+    pub_len = bee2_bign_pub_len(peer->variant);
+    if (pub_len == 0u || pub_len > sizeof(ctx->peer_pub))
+        return 0;
+    memcpy(ctx->peer_pub, peer->pub, pub_len);
+    ctx->has_peer = 1;
     return 1;
 }
 
@@ -89,7 +101,7 @@ static int bign_keyexchange_derive_raw(const bee2_bign_keyexchange_ctx_t *ctx,
                                        unsigned char *secret,
                                        size_t secret_len) {
     return bee2_bign_key_agree(ctx->local_key->variant, secret, secret_len,
-                               ctx->local_key->priv, ctx->peer_key->pub);
+                               ctx->local_key->priv, ctx->peer_pub);
 }
 
 static int
@@ -98,7 +110,7 @@ bign_keyexchange_derive(void *vctx, unsigned char *secret, size_t *secret_len, s
     size_t raw_max_len;
     size_t result_len;
 
-    if (!ctx || !ctx->local_key || !ctx->peer_key || !secret_len)
+    if (!ctx || !ctx->local_key || !ctx->has_peer || !secret_len)
         return 0;
     raw_max_len = bee2_bign_pub_len(ctx->local_key->variant);
     result_len = ctx->use_bake_kdf ? ctx->kdf_output_len : raw_max_len;

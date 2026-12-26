@@ -47,6 +47,7 @@ static int derive_secret(EVP_PKEY *local_key,
                          size_t *secret_length) {
     static unsigned char ukm[] = {0x42, 0x49, 0x47, 0x4e, 0x2d, 0x44, 0x48};
     EVP_PKEY_CTX *ctx = NULL, *clone = NULL;
+    EVP_PKEY *transient_peer = NULL;
     unsigned char *clone_secret = NULL;
     size_t clone_length = 0;
     OSSL_PARAM params[5];
@@ -59,8 +60,15 @@ static int derive_secret(EVP_PKEY *local_key,
     *secret = NULL;
     *secret_length = 0;
     ctx = EVP_PKEY_CTX_new_from_pkey(NULL, local_key, "provider=bee2");
-    if (!ctx || EVP_PKEY_derive_init(ctx) <= 0 || EVP_PKEY_derive_set_peer(ctx, peer_key) <= 0)
+    /* pkeyutl releases its peer object as soon as set_peer succeeds.
+     * Duplicate it so the caller's independent reference cannot mask a
+     * dangling provider key pointer on older OpenSSL releases. */
+    transient_peer = EVP_PKEY_dup(peer_key);
+    if (!ctx || !transient_peer || EVP_PKEY_derive_init(ctx) <= 0 ||
+        EVP_PKEY_derive_set_peer(ctx, transient_peer) <= 0)
         goto cleanup;
+    EVP_PKEY_free(transient_peer);
+    transient_peer = NULL;
     if (use_bake_kdf) {
         params[0] = OSSL_PARAM_construct_utf8_string(OSSL_EXCHANGE_PARAM_KDF_TYPE, kdf_name, 0);
         params[1] =
@@ -160,9 +168,26 @@ static int derive_secret(EVP_PKEY *local_key,
             EVP_PKEY_derive(ctx, NULL, &required) > 0)
             goto cleanup;
     }
+    /* The clone must remain usable after the original is reset and freed. */
+    EVP_PKEY_CTX_free(ctx);
+    ctx = NULL;
+    if (use_bake_kdf) {
+        const OSSL_PARAM original_ukm[] = {
+            OSSL_PARAM_octet_string(OSSL_EXCHANGE_PARAM_KDF_UKM, ukm, sizeof(ukm)),
+            OSSL_PARAM_END
+        };
+        if (EVP_PKEY_CTX_set_params(clone, original_ukm) <= 0)
+            goto cleanup;
+    }
+    clone_length = required;
+    if (EVP_PKEY_derive(clone, clone_secret, &clone_length) <= 0 ||
+        clone_length != *secret_length ||
+        CRYPTO_memcmp(clone_secret, *secret, clone_length) != 0)
+        goto cleanup;
     ok = 1;
 
 cleanup:
+    EVP_PKEY_free(transient_peer);
     EVP_PKEY_CTX_free(clone);
     OPENSSL_clear_free(clone_secret, clone_length);
     EVP_PKEY_CTX_free(ctx);
