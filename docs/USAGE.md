@@ -129,6 +129,27 @@ when input and output share the same buffer. On the streaming EVP path,
 decryption Update can return unauthenticated plaintext. Do not use or
 publish that plaintext until Final has succeeded; discard it on failure.
 
+## BIGN key agreement with BAKE-KDF
+
+By default, BIGN key agreement returns the raw shared point. To derive
+key bytes with BAKE-KDF instead, set the KDF type to `bake-kdf`:
+
+```sh
+umask 077
+openssl pkeyutl -provider default -provider bee2_provider -derive \
+    -inkey alice.pem -peerkey bob.pub.pem \
+    -pkeyopt kdf-type:bake-kdf -pkeyopt kdf-outlen:32 -pkeyopt kdf-num:7 \
+    -out shared.bin
+```
+
+Use keys on the same curve and agree on the KDF inputs at both ends.
+The example uses no UKM. In EVP, pass `OSSL_EXCHANGE_PARAM_KDF_TYPE`
+(`bake-kdf`), `OSSL_EXCHANGE_PARAM_KDF_OUTLEN` (`size_t`, 1–32 bytes,
+default 32), `kdf-num` (unsigned 64-bit, default 0, at most `SIZE_MAX`), and optionally
+`OSSL_EXCHANGE_PARAM_KDF_UKM` (octet string) to `EVP_PKEY_CTX_set_params()`.
+The caller must authenticate the peer's public key and keep the derived
+bytes secret.
+
 ## Key transport and random generators
 
 BIGN key transport accepts a 16-byte provider-specific `header` octet-string

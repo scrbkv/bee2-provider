@@ -1,5 +1,6 @@
 /* Real BIGN ASN.1 seeds generated through public OpenSSL encoders. */
 #include <openssl/core_names.h>
+#include <openssl/decoder.h>
 #include <openssl/encoder.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
@@ -9,9 +10,47 @@
 #include <stdio.h>
 #include <string.h>
 
+static int same_octets(const EVP_PKEY *expected, const EVP_PKEY *decoded,
+                       const char *param)
+{
+    unsigned char a[128], b[128]; /* A BIGN-512 public key is 128 bytes. */
+    size_t alen = 0, blen = 0;
+    int ok;
+
+    ok = EVP_PKEY_get_octet_string_param(expected, param, a, sizeof(a), &alen) &&
+         EVP_PKEY_get_octet_string_param(decoded, param, b, sizeof(b), &blen) &&
+         alen != 0 && alen == blen && CRYPTO_memcmp(a, b, alen) == 0;
+    OPENSSL_cleanse(a, sizeof(a));
+    OPENSSL_cleanse(b, sizeof(b));
+    return ok;
+}
+
+static int check_der(EVP_PKEY *expected, const unsigned char *data,
+                     size_t len, const char *structure, int selection,
+                     const char *encoding)
+{
+    EVP_PKEY *decoded = NULL;
+    OSSL_DECODER_CTX *ctx = OSSL_DECODER_CTX_new_for_pkey(
+        &decoded, "DER", structure, "bign", selection, NULL, "provider=bee2");
+    char actual_encoding[32];
+    int ok;
+
+    ok = ctx && OSSL_DECODER_from_data(ctx, &data, &len) && len == 0 &&
+         decoded && same_octets(expected, decoded, OSSL_PKEY_PARAM_PUB_KEY) &&
+         EVP_PKEY_get_utf8_string_param(decoded, OSSL_PKEY_PARAM_EC_ENCODING,
+                                        actual_encoding, sizeof(actual_encoding), NULL) &&
+         strcmp(actual_encoding, encoding) == 0;
+    if (ok && selection == EVP_PKEY_KEYPAIR)
+        ok = same_octets(expected, decoded, OSSL_PKEY_PARAM_PRIV_KEY);
+    OSSL_DECODER_CTX_free(ctx);
+    EVP_PKEY_free(decoded);
+    return ok;
+}
+
 static int save(EVP_PKEY *key, const char *dir, const char *filename,
                 unsigned char selector, const char *format,
-                const char *structure, int selection, int encrypted)
+                const char *structure, int selection, int encrypted,
+                const char *encoding)
 {
     static const unsigned char password[] = "fuzz-password";
     unsigned int iterations = 2;
@@ -39,6 +78,8 @@ static int save(EVP_PKEY *key, const char *dir, const char *filename,
         goto end;
     if (!OSSL_ENCODER_to_data(ctx, &out, &len) || !out || !len)
         goto end;
+    if (encoding && !check_der(key, out, len, structure, selection, encoding))
+        goto end;
     f = fopen(path, "wb");
     if (!f || fwrite(&selector, 1, 1, f) != 1 ||
         fwrite(out, 1, len, f) != len)
@@ -48,7 +89,7 @@ end:
     if (f && fclose(f) != 0)
         ok = 0;
     if (!ok) {
-        fprintf(stderr, "Failed to write BIGN ASN.1 seed: %s\n", filename);
+        fprintf(stderr, "Failed to prepare BIGN ASN.1 seed: %s\n", filename);
         ERR_print_errors_fp(stderr);
     }
     OPENSSL_clear_free(out, len);
@@ -93,9 +134,9 @@ static int save_der_pair(const char *dir, const char *algorithm, char *encoding)
 
     key = generate(algorithm, encoding);
     ok = key && save(key, dir, private_file, 0, "DER", "PrivateKeyInfo",
-                     EVP_PKEY_KEYPAIR, 0) &&
+                     EVP_PKEY_KEYPAIR, 0, encoding) &&
                 save(key, dir, public_file, 1, "DER", "SubjectPublicKeyInfo",
-                     EVP_PKEY_PUBLIC_KEY, 0);
+                     EVP_PKEY_PUBLIC_KEY, 0, encoding);
     EVP_PKEY_free(key);
     return ok;
 }
@@ -117,13 +158,13 @@ int main(int argc, char **argv)
     key = generate("bign-256", NULL);
     if (!key ||
         !save(key, argv[2], "private.der", 0, "DER", "PrivateKeyInfo",
-              EVP_PKEY_KEYPAIR, 0) ||
+              EVP_PKEY_KEYPAIR, 0, NULL) ||
         !save(key, argv[2], "public.der", 1, "DER", "SubjectPublicKeyInfo",
-              EVP_PKEY_PUBLIC_KEY, 0) ||
+              EVP_PKEY_PUBLIC_KEY, 0, NULL) ||
         !save(key, argv[2], "encrypted.der", 2, "DER", "PrivateKeyInfo",
-              EVP_PKEY_KEYPAIR, 1) ||
+              EVP_PKEY_KEYPAIR, 1, NULL) ||
         !save(key, argv[2], "private.pem", 3, "PEM", "PrivateKeyInfo",
-              EVP_PKEY_KEYPAIR, 0) ||
+              EVP_PKEY_KEYPAIR, 0, NULL) ||
         !save_der_pair(argv[2], "bign-384", named) ||
         !save_der_pair(argv[2], "bign-384", explicit) ||
         !save_der_pair(argv[2], "bign-512", named) ||
