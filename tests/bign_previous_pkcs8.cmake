@@ -5,22 +5,10 @@ foreach(required OPENSSL_EXECUTABLE PROVIDER_PATH WORK_DIRECTORY)
 endforeach()
 
 file(MAKE_DIRECTORY "${WORK_DIRECTORY}")
-if(WIN32)
-    set(null_conf "NUL")
-else()
-    set(null_conf "/dev/null")
-endif()
 set(fixture "${CMAKE_CURRENT_LIST_DIR}/fixtures/bign-pkcs8")
 set(provider -provider-path "${PROVIDER_PATH}" -provider default -provider bee2_provider)
 
-function(openssl_ok)
-    execute_process(COMMAND "${CMAKE_COMMAND}" -E env "OPENSSL_CONF=${null_conf}"
-                    "${OPENSSL_EXECUTABLE}" ${ARGN}
-                    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE error)
-    if(NOT result STREQUAL "0")
-        message(FATAL_ERROR "openssl ${ARGN}: ${result}\n${output}\n${error}")
-    endif()
-endfunction()
+include("${CMAKE_CURRENT_LIST_DIR}/openssl_cli_test.cmake")
 
 foreach(bits IN ITEMS 256 384 512)
     foreach(cipher IN ITEMS belt-kwp256 aes-256-cbc)
@@ -45,13 +33,9 @@ foreach(bits IN ITEMS 256 384 512)
             if(NOT expected_lines STREQUAL actual_lines)
                 message(FATAL_ERROR "${name} ${format}: public key differs from the original SPKI")
             endif()
-            execute_process(COMMAND "${CMAKE_COMMAND}" -E env "OPENSSL_CONF=${null_conf}"
-                "${OPENSSL_EXECUTABLE}" pkey ${provider} -inform "${format}" -in "${input}"
-                -passin pass:wrong-fixture-password -pubout
-                RESULT_VARIABLE rejected OUTPUT_QUIET ERROR_QUIET)
-            if(NOT rejected MATCHES "^[1-9][0-9]*$")
-                message(FATAL_ERROR "${name} ${format}: wrong-password check did not fail normally")
-            endif()
+            openssl_fail(1 "Could not read (private )?key|Could not find (or decode )?private key of key from|bad decrypt" pkey ${provider}
+                -inform "${format}" -in "${input}"
+                -passin pass:wrong-fixture-password -pubout)
         endforeach()
     endforeach()
 endforeach()
@@ -73,10 +57,5 @@ foreach(format IN ITEMS PEM DER)
 endforeach()
 
 # Keep the envelope, parameters and password intact; change only ciphertext.
-execute_process(COMMAND "${CMAKE_COMMAND}" -E env "OPENSSL_CONF=${null_conf}"
-    "${OPENSSL_EXECUTABLE}" pkey ${provider} -in "${fixture}/annex-e5.changed.pem"
-    -passin pass:B194BAC80A08F53B -pubout
-    RESULT_VARIABLE rejected OUTPUT_QUIET ERROR_QUIET)
-if(NOT rejected MATCHES "^[1-9][0-9]*$")
-    message(FATAL_ERROR "Annex E.5 changed ciphertext did not fail normally")
-endif()
+openssl_fail(1 "Could not read (private )?key|Could not find (or decode )?private key of key from|bad decrypt" pkey ${provider}
+    -in "${fixture}/annex-e5.changed.pem" -passin pass:B194BAC80A08F53B -pubout)

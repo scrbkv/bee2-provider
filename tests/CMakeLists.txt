@@ -176,6 +176,15 @@ add_test(NAME bee2_bign_options
         -P "${CMAKE_SOURCE_DIR}/tests/bign_cli_contract.cmake")
 set_property(TEST bee2_bign_options APPEND PROPERTY LABELS regression bign)
 
+add_test(NAME bee2_bign_cli_bake
+    COMMAND ${CMAKE_COMMAND}
+        "-DOPENSSL_EXECUTABLE=${BEE2_OPENSSL_EXECUTABLE}"
+        "-DPROVIDER_PATH=$<TARGET_FILE_DIR:bee2_provider>"
+        "-DWORK_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/bign-cli-bake"
+        "-DCASE=bake"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/bign_cli_contract.cmake")
+set_tests_properties(bee2_bign_cli_bake PROPERTIES LABELS "cli;bign;bake;regression")
+
 set(BEE2_BIGN_ALGS
     bign-256
     bign-384
@@ -306,6 +315,15 @@ foreach(mode IN ITEMS ecb cbc)
             COMMAND bee2_evp_padding_contract
                 $<TARGET_FILE_DIR:bee2_provider> "belt-${mode}${bits}")
         set_tests_properties(${test_name} PROPERTIES LABELS "regression;evp;padding")
+        add_test(NAME bee2_cli_padding_${mode}${bits}
+            COMMAND ${CMAKE_COMMAND}
+                "-DOPENSSL_EXECUTABLE=${BEE2_OPENSSL_EXECUTABLE}"
+                "-DPROVIDER_PATH=$<TARGET_FILE_DIR:bee2_provider>"
+                "-DWORK_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/cli-padding-${mode}${bits}"
+                "-DMODE=${mode}" "-DBITS=${bits}"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/cli_padding.cmake")
+        set_tests_properties(bee2_cli_padding_${mode}${bits} PROPERTIES
+            LABELS "cli;regression;padding")
     endforeach()
 endforeach()
 
