@@ -6,34 +6,10 @@ foreach(required OPENSSL_EXECUTABLE PROVIDER_PATH WORK_DIRECTORY CASE)
 endforeach()
 file(MAKE_DIRECTORY "${WORK_DIRECTORY}")
 
-if(WIN32)
-    set(null_conf "NUL")
-else()
-    set(null_conf "/dev/null")
-endif()
 set(prov -provider-path "${PROVIDER_PATH}" -provider default
     -provider bee2_provider)
 
-function(openssl_ok)
-    execute_process(
-        COMMAND "${CMAKE_COMMAND}" -E env "OPENSSL_CONF=${null_conf}"
-            "${OPENSSL_EXECUTABLE}" ${ARGN}
-        RESULT_VARIABLE result OUTPUT_VARIABLE out ERROR_VARIABLE err)
-    if(NOT "${result}" STREQUAL "0")
-        message(FATAL_ERROR "openssl ${ARGN}: ${err}")
-    endif()
-    set(OPENSSL_STDOUT "${out}" PARENT_SCOPE)
-endfunction()
-
-function(openssl_fail)
-    execute_process(
-        COMMAND "${CMAKE_COMMAND}" -E env "OPENSSL_CONF=${null_conf}"
-            "${OPENSSL_EXECUTABLE}" ${ARGN}
-        RESULT_VARIABLE result OUTPUT_QUIET ERROR_QUIET)
-    if("${result}" STREQUAL "0")
-        message(FATAL_ERROR "Unexpected successful openssl ${ARGN}")
-    endif()
-endfunction()
+include("${CMAKE_CURRENT_LIST_DIR}/openssl_cli_test.cmake")
 
 function(identical a b)
     file(SHA256 "${a}" sha_a)
@@ -64,9 +40,43 @@ if(CASE STREQUAL "options")
     if(NOT explicit_size GREATER named_size)
         message(FATAL_ERROR "Explicit curve parameters are not larger")
     endif()
-    openssl_fail(genpkey ${prov} -algorithm bign)
-    openssl_fail(genpkey ${prov} -algorithm bign-256
+    openssl_fail(1 "Error generating|Error setting|key generation failed" genpkey ${prov} -algorithm bign)
+    openssl_fail(1 "Error setting|Error generating|parameter error" genpkey ${prov} -algorithm bign-256
         -pkeyopt group:bign-384 -out "${WORK_DIRECTORY}/invalid.pem")
+elseif(CASE STREQUAL "bake")
+    foreach(bits 256 384 512)
+        set(prefix "${WORK_DIRECTORY}/bign-${bits}")
+        foreach(role alice bob)
+            openssl_ok(genpkey ${prov} -algorithm "bign-${bits}"
+                -out "${prefix}.${role}.pem")
+            openssl_ok(pkey ${prov} -in "${prefix}.${role}.pem" -pubout
+                -out "${prefix}.${role}.pub.pem")
+        endforeach()
+        foreach(number IN ITEMS 7 8)
+            foreach(role alice bob)
+                if(role STREQUAL "alice")
+                    set(peer bob)
+                else()
+                    set(peer alice)
+                endif()
+                set(out "${prefix}.${role}.${number}.bin")
+                openssl_ok(pkeyutl ${prov} -derive -inkey "${prefix}.${role}.pem"
+                    -peerkey "${prefix}.${peer}.pub.pem"
+                    -pkeyopt kdf-type:bake-kdf -pkeyopt kdf-outlen:32
+                    -pkeyopt "kdf-num:${number}" -out "${out}")
+                file(SIZE "${out}" size)
+                if(NOT size EQUAL 32)
+                    message(FATAL_ERROR "Wrong BAKE-KDF output size for BIGN-${bits}")
+                endif()
+            endforeach()
+            identical("${prefix}.alice.${number}.bin" "${prefix}.bob.${number}.bin")
+        endforeach()
+        file(SHA256 "${prefix}.alice.7.bin" k7)
+        file(SHA256 "${prefix}.alice.8.bin" k8)
+        if(k7 STREQUAL k8)
+            message(FATAL_ERROR "BAKE-KDF ignored kdf-num for BIGN-${bits}")
+        endif()
+    endforeach()
 elseif(CASE STREQUAL "roundtrip")
     foreach(bits 256 384 512)
         set(prefix "${WORK_DIRECTORY}/bign-${bits}")
@@ -190,9 +200,9 @@ subjectAltName = DNS:bee2.example.invalid
         -verify_hostname bee2.example.invalid)
     openssl_ok(verify ${verify_args} -trusted "${pki}/root.crt"
         -untrusted "${pki}/issuing.crt" "${pki}/leaf.crt")
-    openssl_fail(verify ${verify_args} -trusted "${pki}/wrong-root.crt"
+    openssl_fail(2 "error 20 at|unable to get local issuer certificate" verify ${verify_args} -trusted "${pki}/wrong-root.crt"
         -untrusted "${pki}/issuing.crt" "${pki}/leaf.crt")
-    openssl_fail(verify ${verify_args} -trusted "${pki}/root.crt" "${pki}/leaf.crt")
+    openssl_fail(2 "error 20 at|unable to get local issuer certificate" verify ${verify_args} -trusted "${pki}/root.crt" "${pki}/leaf.crt")
 else()
     message(FATAL_ERROR "Unsupported BIGN test case: ${CASE}")
 endif()

@@ -7,13 +7,7 @@ endforeach()
 file(MAKE_DIRECTORY "${WORK_DIRECTORY}")
 set(prov -provider-path "${PROVIDER_PATH}" -provider default -provider bee2_provider)
 set(pass pass:bee2-test-password)
-function(openssl_ok)
-    execute_process(COMMAND "${OPENSSL_EXECUTABLE}" ${ARGN}
-        RESULT_VARIABLE result ERROR_VARIABLE err OUTPUT_QUIET)
-    if(NOT "${result}" STREQUAL "0")
-        message(FATAL_ERROR "openssl ${ARGN}: ${err}")
-    endif()
-endfunction()
+include("${CMAKE_CURRENT_LIST_DIR}/openssl_cli_test.cmake")
 function(check_stb file count salt)
     file(READ "${file}" header LIMIT 80)
     if(NOT header MATCHES "-----BEGIN ENCRYPTED PRIVATE KEY-----")
@@ -67,12 +61,8 @@ openssl_ok(pkey ${prov} -in "${gen}" -passin "${pass}" -pubout -out "${gen_pub}"
 openssl_ok(pkey ${prov} -in "${gen_clear}" -pubout -out "${gen_clear_pub}")
 compare_pub("${gen_pub}" "${gen_clear_pub}")
 
-execute_process(COMMAND "${OPENSSL_EXECUTABLE}" pkey ${prov}
-    -in "${gen}" -passin pass:wrong-password -pubout
-    RESULT_VARIABLE wrong_result OUTPUT_QUIET ERROR_QUIET)
-if("${wrong_result}" STREQUAL "0")
-    message(FATAL_ERROR "Wrong password was accepted")
-endif()
+openssl_fail(1 "Could not read (private )?key|bad decrypt" pkey ${prov}
+    -in "${gen}" -passin pass:wrong-password -pubout)
 
 openssl_ok(pkey ${prov} -in "${plain}" -belt-kwp256 -passout "${pass}"
     -out "${pkey_enc}")

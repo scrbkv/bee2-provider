@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from functools import lru_cache
 from pathlib import Path
 
 
@@ -54,6 +55,29 @@ def assert_equal(label: str, left: bytes, right: bytes) -> None:
         )
 
 
+@lru_cache(maxsize=1)
+def check_backends(provider_openssl: str, provider_backend: tuple[str, ...],
+                   bee2evp_openssl: str, engine: str, ld_path: str,
+                   engine_conf: str) -> None:
+    bee2evp_env = engine_env(ld_path, engine_conf)
+    provider_list = subprocess.run(
+        [provider_openssl, "list", *provider_backend, "-providers"],
+        capture_output=True, text=True,
+    )
+    if provider_list.returncode or "bee2_provider" not in {
+        line.strip() for line in provider_list.stdout.splitlines()
+    }:
+        raise RuntimeError("bee2_provider is not listed as an active provider")
+    engine_check = subprocess.run(
+        [bee2evp_openssl, "engine", "-t", "-c", engine],
+        capture_output=True, text=True, env=bee2evp_env,
+    )
+    if engine_check.returncode or "[ available ]" not in {
+        line.strip().lower() for line in engine_check.stdout.splitlines()
+    }:
+        raise RuntimeError(f"bee2evp engine '{engine}' is unavailable")
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print("usage: openssl_bee2evp_interop.py '<spec>'", file=sys.stderr)
@@ -89,22 +113,8 @@ def main() -> int:
     bee2evp_backend = ["-engine", engine]
     bee2evp_env = engine_env(ld_path, engine_conf)
 
-    provider_list = subprocess.run(
-        [provider_openssl, "list", *provider_backend, "-providers"],
-        capture_output=True, text=True,
-    )
-    if provider_list.returncode or "bee2_provider" not in (
-        provider_list.stdout + provider_list.stderr
-    ):
-        raise RuntimeError("bee2_provider is not listed as an active provider")
-    engine_check = subprocess.run(
-        [bee2evp_openssl, "engine", "-t", "-c", engine],
-        capture_output=True, text=True, env=bee2evp_env,
-    )
-    if engine_check.returncode or "available" not in (
-        engine_check.stdout + engine_check.stderr
-    ).lower():
-        raise RuntimeError(f"bee2evp engine '{engine}' is unavailable")
+    check_backends(provider_openssl, tuple(provider_backend), bee2evp_openssl,
+                   engine, ld_path, engine_conf)
 
     with tempfile.TemporaryDirectory(prefix="bee2_bee2evp_interop_") as temp:
         root = Path(temp)
