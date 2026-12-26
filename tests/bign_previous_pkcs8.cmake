@@ -33,7 +33,7 @@ foreach(bits IN ITEMS 256 384 512)
             if(NOT expected_lines STREQUAL actual_lines)
                 message(FATAL_ERROR "${name} ${format}: public key differs from the original SPKI")
             endif()
-            openssl_fail(1 "Could not read (private )?key|bad decrypt" pkey ${provider}
+            openssl_fail(1 "Could not read (private )?key|Could not find (or decode )?private key of key from|bad decrypt" pkey ${provider}
                 -inform "${format}" -in "${input}"
                 -passin pass:wrong-fixture-password -pubout)
         endforeach()
@@ -57,5 +57,5 @@ foreach(format IN ITEMS PEM DER)
 endforeach()
 
 # Keep the envelope, parameters and password intact; change only ciphertext.
-openssl_fail(1 "Could not read (private )?key|bad decrypt" pkey ${provider}
+openssl_fail(1 "Could not read (private )?key|Could not find (or decode )?private key of key from|bad decrypt" pkey ${provider}
     -in "${fixture}/annex-e5.changed.pem" -passin pass:B194BAC80A08F53B -pubout)

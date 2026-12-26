@@ -61,7 +61,7 @@ openssl_ok(pkey ${prov} -in "${gen}" -passin "${pass}" -pubout -out "${gen_pub}"
 openssl_ok(pkey ${prov} -in "${gen_clear}" -pubout -out "${gen_clear_pub}")
 compare_pub("${gen_pub}" "${gen_clear_pub}")
 
-openssl_fail(1 "Could not read (private )?key|bad decrypt" pkey ${prov}
+openssl_fail(1 "Could not read (private )?key|Could not find (or decode )?private key of key from|bad decrypt" pkey ${prov}
     -in "${gen}" -passin pass:wrong-password -pubout)
 
 openssl_ok(pkey ${prov} -in "${plain}" -belt-kwp256 -passout "${pass}"
